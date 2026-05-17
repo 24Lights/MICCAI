@@ -1,0 +1,5 @@
+{
+    "python.analysis.typeEvaluation.strictParameterNoneValue": false,
+    "python.analysis.typeEvaluation.enableTypeIgnoreComments": false,
+    "python.analysis.supportAllPythonDocuments": true
+}
