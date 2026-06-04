@@ -17,13 +17,18 @@ data/
 datasets/
 dataset/
 results/
-
+/ds004504-download
+experiments/
+ref_papers/
+Quantum Hamiltonian embedding.pdf
+QML beyond Kernel methods.pdf
+Quantum Hamiltonian embedding.pdf
+data.zip
 wandb/
 runs/
 logs/
 trash/
 
 .ipynb_checkpoints/
-
 
 .cache/

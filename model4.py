@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import os
-
+import random
+import mne
 from torch.nn.modules.module import Module
 from torch.utils.data import DataLoader,Dataset
 import random
@@ -16,14 +17,31 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report,confusion_matrix,ConfusionMatrixDisplay
 from sklearn.covariance import LedoitWolf
 import time
-
+from pathlib import Path
+from scipy.signal import iirnotch
 
 from pyriemann.estimation import Covariances
 from pyriemann.utils.mean import mean_riemann
 from pyriemann.utils.base import invsqrtm
 import argparse
+from typing import Counter
+
+from data_cleaner import Datacleaner
 
 time_now = datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
+
+
+
+EEG_CHANNELS = ['Fp1','Fp2','F3','F4','C3','C4','P3','P4',
+                'O1','O2','F7','F8','T3','T4','T5','T6','Fz','Cz','Pz']
+LABLE_MAP = {"A":0,"C":1,"F":2}
+FS= 500
+WIN_LEN = 2.0
+STRIDE = 1.0
+WIN_SAMPLES = int(WIN_LEN*FS)
+STRIDE_SAMPLES = int(STRIDE*FS)
+
+
 
 class CSE(torch.nn.Module):
     """
@@ -134,6 +152,8 @@ class QVC(torch.nn.Module):
 
         self.weights = torch.nn.Parameter(torch.randn(self.n_layers,self.n_qubits))
 
+       
+
     def forward(self,x):
 
         self.hamil_embed(x)
@@ -208,7 +228,7 @@ class Convmodule(torch.nn.Module):
 
 def bandpass_filter(data,low,high,fs,order):
 
-    nyq = fs/2
+    nyq = fs/2.0
 
     b,a = butter(order,[low/nyq,high/nyq],btype="band")
 
@@ -216,30 +236,50 @@ def bandpass_filter(data,low,high,fs,order):
 
     return filtfilt(b,a,data,axis=axis).astype(np.float32)
 
-def compute_epoch_covar(epochs,regularization = 'ledoit_wolf',reg_param = 0.001):
+def notch_filter(data,freq,fs):
 
-    
+    b,a = iirnotch(freq,Q=30,fs=fs)
+
+    return filtfilt(b,a,data,axis=1).astype(np.float32)
+
+def slide_windows(signal,win=WIN_SAMPLES,stride=STRIDE_SAMPLES):
+
+    c,t = signal.shape
+
+    starts = range(0,t-win+1,stride)
+
+    return np.stack([signal[:,s:s+win] for s in starts],axis=0)
+
+def compute_reg_covar(epochs):
+
+    lw=LedoitWolf()
+
+    covs = np.array([lw.fit(ep.T).covariance_ for ep in epochs])
+
+    return covs
+
+def compute_epoch_covar(epochs,regularization = 'ledoit_wolf',reg_param = 0.001):
 
     cov_est = LedoitWolf().fit
     covs = np.array([cov_est(epoch.T).covariance_ for epoch in epochs])
     return covs
 
-def fit_reimann_mean(train_epochs, regularization='ledoit_wolf', reg_param=0.001):
+def fit_reimann_mean(train_windows):
 
-    covs = compute_epoch_covar(train_epochs,regularization,reg_param)
+    covs = compute_reg_covar(train_windows) # N,C,C 
 
     eps = 1e-6
-
+        
     n_channels=covs.shape[1]
     covs = covs+eps * np.eye(n_channels)
     M_star = mean_riemann(covs)
 
-    return M_star
+    return M_star # C,C
 
-def reimann_whiten(epochs,M_star):
+def reimann_whiten(windows,M_star):
 
     w = invsqrtm(M_star)
-    whitened = np.einsum('ij,njt->nit',w,epochs).astype(np.float32)
+    whitened = np.einsum('ij,njt->nit',w,windows).astype(np.float32)
     return whitened
 
 def split_sub_uni(x,fs=250):
@@ -251,8 +291,6 @@ def split_sub_uni(x,fs=250):
 
 class BCICdataset(Dataset):
     
-
-
     def __init__(self,df,fs=200,split_stream=False,M_star=None,*args,**kwargs):
 
         super().__init__(*args,**kwargs)
@@ -332,31 +370,48 @@ class BCICdataset(Dataset):
             return self.x_sub[key],self.x_univ[key],self.y[key]
         return self.x_raw[key],self.y[key]
 
+class OpenNeurodataset(Dataset):
 
-def extract_raw_epochs(df,eeg_cols,t_max):
+    def __init__(self,windows,labels,*args,**kwargs) :
 
-    epochs = []
-    grouped = df.groupby(['patient','epoch'])
+        super().__init__(*args,**kwargs)
 
-    for (_,epoch),temp in grouped:
+        self.x = torch.tensor(windows,dtype=torch.float32).unsqueeze(1)
+        self.y = torch.tensor(labels,dtype=torch.long)
 
-        if epoch<0:
-            continue
-        
-        temp = temp.sort_values("time")
-        x=temp[eeg_cols].values.T.astype(np.float32)
-        x=x[:,:t_max]
-        epochs.append(x)
+    def __len__(self):
+        return len(self.y)
+    
+    def __getitem__(self, index) :
 
-    return np.array(epochs,dtype=np.float32)
+        return self.x[index],self.y[index]
+      
+def load_subject(source,label,apply_bandpass=True,apply_notch=True):
 
+    if isinstance(source,pd.DataFrame):
+        df = source
+    else:
+        df = pd.read_csv(path)
+
+    signal = df[EEG_CHANNELS].values.T.astype(np.float32) # 19,T
+
+    if apply_notch:
+        signal = notch_filter(signal,50.0,FS)
+    
+    if apply_bandpass:
+        signal = bandpass_filter(signal,1.0,40.0,FS,4)
+
+    windows = slide_windows(signal) # N,19,1000
+    labels = np.full(len(windows),label,dtype=np.int64)
+
+    return windows,labels
 
 class HamilEmbed(torch.nn.Module):
 
     def __init__(self,n_qubits,band_freqs=None,*args,**kwargs):
         super().__init__(*args,**kwargs)
 
-        def_freqs = [10.0,10.0,12.0,20.0,8.0,4.0,35.0,50.0]
+        def_freqs = [10.0,10.0,12.0,20.0,8.0,4.0,35.0,50.0,10.0]
         def_freqs = [f*0.1 for f in def_freqs]
         self.n_qubits = n_qubits
 
@@ -381,7 +436,7 @@ class HamilEmbed(torch.nn.Module):
 class VQC(torch.nn.Module):
 
     def __init__(self,n_qubits,n_layers,use_hamil,band_freqs=None,*args,**kwargs):
-        super().__init__(*args,*kwargs)
+        super().__init__(*args,**kwargs)
 
         self.n_qubits = n_qubits
         self.n_layers = n_layers
@@ -391,16 +446,16 @@ class VQC(torch.nn.Module):
 
         self.n_out = self.n_qubits + n_pairs
 
-        self.weights = torch.nn.Parameter(torch.randn(self.n_layers,self.n_qubits)*2*np.pi)
+        # self.weights = torch.nn.Parameter(torch.randn(self.n_layers,self.n_qubits)*2*np.pi)
         self.weights2 = torch.nn.Parameter(torch.randn(self.n_layers,self.n_qubits,3)*2*np.pi)
 
 
         self.ham_emb = HamilEmbed(self.n_qubits,band_freqs)
 
-        dev = qml.device('default.qubit',wires=self.n_qubits)
+        dev = qml.device('lightning.qubit',wires=self.n_qubits)
 
 
-        @qml.qnode(dev,interface="torch",diff_method="backprop")
+        @qml.qnode(dev,interface="torch",diff_method="adjoint")
 
         def circuit(inputs,weights,phi,freqs):
 
@@ -449,7 +504,7 @@ class VQC(torch.nn.Module):
 
     def forward(self,x):
 
-        raw = self.circuit(x,self.weights2,self.ham_emb.phi,self.ham_emb.freqs)
+        raw = self.circuit(x.detach(), self.weights2, self.ham_emb.phi, self.ham_emb.freqs)
         out = torch.stack(list(raw)).float()
         # print("out shape : ",out.shape)
 
@@ -482,10 +537,10 @@ class QEEGNET(torch.nn.Module):
         encoding = self.pre_quant(feats)
         # print("ENCODING STATS (MIN,MAX,STD) ", encoding.min(), encoding.max(), encoding.std())
         # encoding_cpu=encoding.cpu()
-        all_rows = [self.vqc(encoding[i]) for i in range(encoding.shape[0])]
+        all_rows = [self.vqc(encoding[i].detach()) for i in range(encoding.shape[0])]
         # q_out = torch.stack(all_rows,dim=0).float().to(feats.device) # b,n_out
         q_out = torch.stack(all_rows,dim=0).float()
-        print("q_out shape : ",q_out.shape)
+        # print("q_out shape : ",q_out.shape)
         # q_out = self.vqc(encoding).float()
 
         logits = self.final_head(q_out)
@@ -504,76 +559,108 @@ def loss_fn(logits,z_vals,targets,criteria,lambda_reg):
 
     return total,cross_entro_loss.item(),avg_variance.item()
 
-def set_loader_insubject(path,sub_id,batch_sz=32,train_frac=0.75,split_stream=False,fs=200,use_reimann=True):
+def loso_loader(subject_map, test_sub, batch_sz=32, use_reimann=True, apply_bandpass=True, apply_notch=True):
 
-    data = pd.read_csv(path)
+    train_subjects = {k: v for k, v in subject_map.items() if k != test_sub}
+    test_subjects  = {test_sub: subject_map[test_sub]}
 
-    pat_df = data[(data["patient"]==sub_id) & (data["epoch"]>=0)].copy()
+    train_win_list, train_labels_list = [], []
+    subject_window_cache = {}
+    all_covs = []
 
-    epochs = sorted(pat_df["epoch"].unique())
+    for sub_id, (source, label) in train_subjects.items():
 
-    n_train = int(len(epochs)*train_frac)
+        w, _ = load_subject(source, label, apply_bandpass, apply_notch)
+        subject_window_cache[sub_id] = w          # cache for pass 2
 
-    train_df = pat_df[pat_df["epoch"].isin(epochs[:n_train])]
-    test_df = pat_df[pat_df["epoch"].isin(epochs[n_train:])]
-
-    t_max = pat_df.groupby(["patient","epoch"]).size().min()
-
-    eeg_cols = [c for c in data.columns if c.startswith("EEG")]
-
-    M_star = None
-
-    if use_reimann:
-        train_raw = extract_raw_epochs(train_df,eeg_cols,t_max)
-
-        M_star=fit_reimann_mean(train_raw)
-
-    
-
-    train_set = BCICdataset(train_df,fs,split_stream,M_star)
-    test_set = BCICdataset(test_df,fs,split_stream,M_star)
-
-    train_loader = DataLoader(train_set,batch_size=batch_sz,shuffle=True,num_workers=4,drop_last=False)
-    test_loader = DataLoader(test_set,batch_size=batch_sz,shuffle=False,num_workers=4,drop_last=False)
-
-    return train_loader,test_loader
-
-def set_loaders_multi_sub(path,batch_sz,split_stream=False,fs=200,use_reimann=True):
-
-    random.seed(42)
-
-    data = pd.read_csv(path)
-
-    pat_ids = list(data["patient"].unique())
-    
-    train_ids = random.sample(pat_ids,7)
-    remain = [p for p in pat_ids if p not in train_ids]
-
-    val_ids = [remain[0]]
-    test_ids = [remain[1]]
-
-
-    eeg_cols = [c for c in data.columns if c.startswith("EEG")]
-    train_raw_df = data[data["patient"].isin(train_ids)]
-    t_max = train_raw_df.groupby(["patient","epochs"]).size().min()
-
-    M_star = None
+        if use_reimann:
+            covs = compute_reg_covar(w)
+            all_covs.append(covs)
 
     if use_reimann:
+        all_covs  = np.concatenate(all_covs, axis=0)
+        all_covs  = all_covs + 1e-6 * np.eye(all_covs.shape[1])
+        M_star    = mean_riemann(all_covs)
+        del all_covs
+        print("m_star fitted")
+    else:
+        M_star = None
 
-        train_raw = extract_raw_epochs(train_raw_df,eeg_cols,t_max)
-        M_star=fit_reimann_mean(train_raw)
+    print("loading and whitening windows")
 
+    for sub_id, (source, label) in train_subjects.items():
 
-    train_ds = BCICdataset(data[data["patient"].isin(train_ids)],fs=fs,split_stream=split_stream,M_star=M_star)
-    val_ds = BCICdataset(data[data["patient"].isin(val_ids)],fs=fs,split_stream=split_stream,M_star=M_star)
-    test_ds=BCICdataset(data[data["patient"].isin(test_ids)],fs=fs,split_stream=split_stream,M_star=M_star)
+        w = subject_window_cache[sub_id]
+        l = np.full(len(w), label, dtype=np.int64)
 
-    train_loader = DataLoader(train_ds,batch_size=batch_sz,num_workers=4,shuffle=True,drop_last=False)
-    val_loader = DataLoader(val_ds,batch_size=batch_sz,num_workers=4,shuffle=False,drop_last=False)
-    test_loader = DataLoader(test_ds,batch_size=batch_sz,num_workers=4,shuffle=False,drop_last=False)
+        if M_star is not None:
+            w = reimann_whiten(w, M_star)
 
-    return train_loader,val_loader,test_loader
+        train_win_list.append(w)
+        train_labels_list.append(l)
+        del w
+
+    del subject_window_cache
+
+    test_win_list, test_labels_list = [], []
+
+    for sub_id, (source, label) in test_subjects.items():
+
+        w, l = load_subject(source, label, apply_bandpass, apply_notch)
+
+        if M_star is not None:
+            w = reimann_whiten(w, M_star)
+
+        test_win_list.append(w)
+        test_labels_list.append(l)
+
+    train_windows = np.concatenate(train_win_list,    axis=0)
+    train_labels  = np.concatenate(train_labels_list, axis=0)
+    test_windows  = np.concatenate(test_win_list,     axis=0)
+    test_labels   = np.concatenate(test_labels_list,  axis=0)
+
+    del train_win_list, train_labels_list, test_win_list, test_labels_list
+
+    train_class_cnts = Counter(train_labels.tolist())
+    n_total = len(train_labels)
+    n_cls   = len(LABLE_MAP)
+    weights = torch.tensor(
+        [n_total / (n_cls * train_class_cnts[c]) for c in range(n_cls)],
+        dtype=torch.float32
+    )
+
+    train_ds = OpenNeurodataset(train_windows, train_labels)
+    test_ds  = OpenNeurodataset(test_windows,  test_labels)
+
+    del train_windows, test_windows
+
+    train_loader = DataLoader(train_ds, batch_sz, shuffle=True,  num_workers=8, pin_memory=True, drop_last=False)
+    test_loader  = DataLoader(test_ds,  batch_sz, shuffle=False, num_workers=4, drop_last=False)
+
+    return train_loader, test_loader, weights
+
+def evaluate_subject(model,loader,device):
+
+    model.eval()
+    all_probs = []
+    true_label=None
+
+    for x,y in loader:
+        x=x.to(device)
+
+        logits,_ = model(x)
+
+        probs = torch.softmax(logits,dim=1)
+        all_probs.append(probs.cpu())
+
+        if true_label is None:
+            true_label = y[0].item()
+        
+    mean_probs = torch.cat(all_probs,dim=0).mean(dim=0)
+    pred_label = mean_probs.argmax().item()
+    confidence= mean_probs.max().item()
+
+    return pred_label,true_label,confidence
 
 def run(model,loader,criterion,optimizer,device,is_training):
 
@@ -629,10 +716,9 @@ def run(model,loader,criterion,optimizer,device,is_training):
 
     return total_loss/total,ce_sum/total,var_sum/total,correct/total
 
+def train_model(model,train_loader,val_loader,device,class_weights,epochs=200,lr=3e-4,weight_decay=1e-5,patience=25):
 
-def train_model(model,train_loader,val_loader,device,epochs=200,lr=3e-4,weight_decay=1e-5,patience=25):
-
-    criterion = torch.nn.CrossEntropyLoss(label_smoothing=0.1)
+    criterion = torch.nn.CrossEntropyLoss(weight=class_weights.to(device),label_smoothing=0.1)
 
     cnn_params =list(model.cnn.parameters()) + list(model.pre_quant.parameters())
     vqc_params= list(model.vqc.parameters())
@@ -726,45 +812,131 @@ def testing(model,loader,device):
     return y_true,y_pred
 
 
-def plots(history,y_true,y_pred,out_dir):
+def plots(history, y_true, y_pred, out_dir, fold="", classes=("AD","CN","FTD")):
+    """
+    Saves a 3-panel plot per LOSO fold:
+      Panel 1 — train/val loss curves
+      Panel 2 — train/val accuracy curves  
+      Panel 3 — window-level confusion matrix for this fold's test subject
+    
+    Parameters
+    ----------
+    history : dict with keys train_l, val_l, train_accu, val_accu
+    y_true  : window-level true labels for test subject
+    y_pred  : window-level predicted labels for test subject
+    out_dir : root results directory
+    fold    : subject id string e.g. "sub-003"
+    classes : class names for confusion matrix
+    """
+    os.makedirs(out_dir, exist_ok=True)
 
-    os.makedirs(out_dir,exist_ok=True)
+    eps = range(1, len(history["train_l"]) + 1)
+    fig, axes = plt.subplots(1, 3, figsize=(18, 5))
 
-    classes = ["left", "right", "foot", "tongue"]
-    sub = history['sub']
-    eps = range(1,len(history["train_l"])+1)
-
-    fig,axes = plt.subplots(1,3,figsize=(18,5))
-
-    axes[0].plot(eps,history["train_l"],label="train")
-    axes[0].plot(eps,history["val_l"],label="val")
-    axes[0].set_title(f"total loss sub {sub} ")
+    # ── Panel 1: Loss ─────────────────────────────────────────────────────────
+    axes[0].plot(eps, history["train_l"], label="train")
+    axes[0].plot(eps, history["val_l"],   label="val")
+    axes[0].set_title(f"Loss — fold {fold}")
+    axes[0].set_xlabel("epoch")
+    axes[0].set_ylabel("loss")
     axes[0].legend()
 
-    axes[1].plot(eps,history["train_accu"],label="train")
-    axes[1].plot(eps,history["val_accu"],label="val")
-    axes[1].set_title(f"total accuracy sub {sub} ")
+    # ── Panel 2: Accuracy ─────────────────────────────────────────────────────
+    axes[1].plot(eps, history["train_accu"], label="train")
+    axes[1].plot(eps, history["val_accu"],   label="val")
+    axes[1].set_title(f"Accuracy — fold {fold}")
+    axes[1].set_xlabel("epoch")
+    axes[1].set_ylabel("accuracy")
+    axes[1].set_ylim(0, 1)
     axes[1].legend()
 
-    cm = confusion_matrix(y_true,y_pred)
-    ConfusionMatrixDisplay(cm,display_labels=classes).plot(ax=axes[2],cmap="Blues")
-    axes[2].set_title(f"confusion matrixx sub  {sub}")
+    # ── Panel 3: Window-level confusion matrix ────────────────────────────────
+    # Note: this is window-level for one subject — use only for debugging.
+    # The scientifically meaningful confusion matrix is the post-LOSO
+    # subject-level one computed in the main block after all folds finish.
+    if len(y_true) > 0 and len(y_pred) > 0:
+        cm = confusion_matrix(y_true, y_pred, labels=list(range(len(classes))))
+        ConfusionMatrixDisplay(cm, display_labels=classes).plot(
+            ax=axes[2], cmap="Blues")
+        axes[2].set_title(f"Window predictions — fold {fold}")
+    else:
+        axes[2].axis("off")
+        axes[2].text(0.5, 0.5, "no window predictions",
+                     ha="center", va="center", transform=axes[2].transAxes)
 
-
+    plt.suptitle(f"Fold: {fold}", fontsize=13, y=1.01)
     plt.tight_layout()
 
-
-    sub_dir_name = f"{sub}_{time_now}"
-    sub_dir_path = os.path.join(out_dir,sub_dir_name)
-    os.makedirs(sub_dir_path,exist_ok=True)
-    file_name = f"subject_specific_{sub}_{time_now}.png"
-    path = os.path.join(sub_dir_path,file_name)
-    plt.savefig(path,dpi=300)
+    # ── Save ──────────────────────────────────────────────────────────────────
+    fold_dir = os.path.join(out_dir, f"{fold}_{time_now}")
+    os.makedirs(fold_dir, exist_ok=True)
+    path = os.path.join(fold_dir, f"{fold}_{time_now}.png")
+    plt.savefig(path, dpi=150, bbox_inches="tight")
     plt.close()
+    print(f"  plot saved → {path}")
 
+
+def plots_loso_summary(results_df, out_dir, classes=("AD","CN","FTD")):
+    """
+    Called ONCE after all LOSO folds finish.
+    Saves a 2-panel summary:
+      Panel 1 — subject-level confusion matrix across all 88 subjects
+      Panel 2 — per-subject correct/wrong bar chart
+
+    Parameters
+    ----------
+    results_df : DataFrame with columns: subject, true_label, pred_label, correct
+    out_dir    : root results directory
+    classes    : class names
+    """
+    os.makedirs(out_dir, exist_ok=True)
+
+    y_true_all  = results_df["true_label"].tolist()
+    y_pred_all  = results_df["pred_label"].tolist()
+    overall_acc = results_df["correct"].mean()
+
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+
+    # ── Panel 1: Subject-level confusion matrix ───────────────────────────────
+    cm = confusion_matrix(y_true_all, y_pred_all, labels=list(range(len(classes))))
+    ConfusionMatrixDisplay(cm, display_labels=classes).plot(
+        ax=axes[0], cmap="Blues")
+    axes[0].set_title(f"Subject-Level Confusion Matrix\n"
+                      f"Overall accuracy: {overall_acc:.3f} "
+                      f"({results_df['correct'].sum()}/{len(results_df)})")
+
+    # ── Panel 2: Per-subject bar chart ────────────────────────────────────────
+    subjects = results_df["subject"].tolist()
+    corrects = results_df["correct"].tolist()
+    true_labels = results_df["true_label"].tolist()
+
+    # colour by disease group so you can see if errors cluster in one class
+    color_map = {0: "#E53935", 1: "#43A047", 2: "#1E88E5"}  # AD=red, CN=green, FTD=blue
+    bar_colors = [color_map[t] if c else "#BDBDBD"
+                  for t, c in zip(true_labels, corrects)]
+    # correct → disease colour, wrong → grey
+
+    axes[1].bar(range(len(subjects)), corrects, color=bar_colors, width=0.7)
+    axes[1].axhline(overall_acc, ls="--", color="black", lw=1.2,
+                    label=f"mean {overall_acc:.3f}")
+    axes[1].set_xticks(range(len(subjects)))
+    axes[1].set_xticklabels(subjects, rotation=90, fontsize=6)
+    axes[1].set_ylim(0, 1.15)
+    axes[1].set_ylabel("correct (1) / wrong (0)")
+    axes[1].set_title("Per-Subject Result\n"
+                      "colour = true class (grey = wrong prediction)\n"
+                      "red=AD  green=CN  blue=FTD")
+    axes[1].legend()
+
+    plt.suptitle("LOSO Summary", fontsize=14)
+    plt.tight_layout()
+
+    path = os.path.join(out_dir, f"loso_summary_{time_now}.png")
+    plt.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  LOSO summary plot saved → {path}")
     print("graphs plotted and saved!")
-
-       
+     
 
 def get_args():
 
@@ -772,8 +944,8 @@ def get_args():
 
     p.add_argument("--data_path",type=str,default="dataset/BCICIV_2a_all_patients.csv")
     p.add_argument("--fs",type=int,default=250,help="sampling  freq")
-    p.add_argument("--n_channels",type=int,default=22)
-    p.add_argument("--n_classes",type=int,default=4)
+    p.add_argument("--n_channels",type=int,default=19)
+    p.add_argument("--n_classes",type=int,default=3)
     p.add_argument("--batch_sz",type=int,default=32)
     p.add_argument("--train_frac",type=float,default=0.80,help="fraction used for training,intrasubject")
     p.add_argument("--dropout",type=float,default=0.50)
@@ -784,20 +956,22 @@ def get_args():
     p.add_argument("--n_layers",type=int,default=2,help="no of quantum layers")
     p.add_argument("--band_freqs",type=float,nargs="+",default=None)
     p.add_argument("--lambda_reg",type=float,default=0.01)
-    p.add_argument("--n_epochs",type=int,default=300)
+    p.add_argument("--n_epochs",type=int,default=50)
     p.add_argument("--lr",type=float,default=3e-4)
+    p.add_argument("--dataset",type=str,default="/home/ganeshka/MICCAI/ds004504-download/derivatives")
     p.add_argument("--weight_decay",type=float,default=1e-5)
     p.add_argument("--subject_specific",action="store_true")
     p.set_defaults(subject_specific=True)
     p.add_argument("--split_stream",action="store_true")
     p.set_defaults(split_stream=False)
-    p.add_argument("--patience",type=int,default=50)
+    p.add_argument("--patience",type=int,default=10)
     p.add_argument("--seed",type=int,default=42)
     p.add_argument("--out_dir",type=str,default="results")
     p.add_argument("--device",type=str,choices=["cpu","cuda"],default='cpu')
     p.add_argument("--use_riemann",action="store_true")
     p.set_defaults(use_riemann=True)
-
+    p.add_argument("--data_match",type=str,default="/home/ganeshka/MICCAI/ds004504-download/parts.tsv")
+    p.add_argument("--file_tree",type=str,default="/home/ganeshka/MICCAI/ds004504-download/derivatives")
     return p.parse_args()
 
 
@@ -813,7 +987,32 @@ if __name__ =="__main__":
 
     print("using device is : ",device)
 
-    split_stream = (args.in_channels==2)
+    parts = pd.read_csv(args.data_match,sep="\t")
+
+    data_dir = Path(args.file_tree)
+
+    cleaner = Datacleaner(args.data_match,args.file_tree)
+
+    sub_list = cleaner.get_subjects_list()
+
+    subset_subjects = random.sample(sub_list,len(sub_list)//4)
+
+    print(subset_subjects)
+
+    subject_csv_map={}
+
+    for sub_id,merged_df in cleaner.process(subset_subjects):
+
+        group = merged_df["Group"].iloc[0]
+
+        if group not in LABLE_MAP:
+            print("this group is not there in the map : ",group)
+            continue
+        
+        label = LABLE_MAP[group]
+        subject_csv_map[sub_id]= (merged_df,label)
+
+
 
     model_args = dict(
         n_qubits= args.n_qubits,
@@ -826,6 +1025,7 @@ if __name__ =="__main__":
         use_hamil= args.use_hamil,
         band_freqs = args.band_freqs,
         lambda_reg= args.lambda_reg,
+        t_max = WIN_SAMPLES,
     )
 
     train_args= dict(
@@ -835,61 +1035,46 @@ if __name__ =="__main__":
         patience     = args.patience,
     )
 
-    if args.subject_specific:
 
-        data = pd.read_csv(args.data_path)
-        subjects = sorted(data["patient"].unique())
+    all_subjects = list(subject_csv_map.keys())
 
-        rows = []
-        first_loader, _ = set_loader_insubject(args.data_path, subjects[0], args.batch_sz,
-                                           args.train_frac, split_stream, args.fs,args.use_riemann)
-        model = QEEGNET(t_max=first_loader.dataset.t_max, **model_args).to(device)
+    subjects_subset = random.sample(all_subjects,len(all_subjects)//4)
 
-        for sub in subjects:
+    print(len(all_subjects))
 
-            print("subject bno ",sub)
+    loso_res = []
 
-            train_loader,val_loader = set_loader_insubject(args.data_path,sub,args.batch_sz
-                                                           ,args.train_frac,split_stream,args.fs)
-            
-            # model = QEEGNET(t_max=train_loader.dataset.t_max,**model_args).to(device)
+    for fold_idx,test_sub in enumerate(subjects_subset):
 
-            history,best_accu = train_model(model,train_loader,val_loader,device,**train_args)
-            history['sub']=sub
-            y_true,y_pred = testing(model,val_loader,device)
+        print(f" current fold {fold_idx+1}/{len(all_subjects)} and test is {test_sub}")
 
-            plots(history,y_true,y_pred,args.out_dir)
-
-            rows.append({"subj":sub,"best_accu":best_accu})
-
-            train_args["lr"]= args.lr*0.1
-
-        total_sumary = pd.DataFrame(rows)
-        print("overall mean accuracy :",f"{total_sumary['best_accu'].mean():.2f}")
-        os.makedirs(args.out_dir,exist_ok=True)
-        total_sumary.to_csv(os.path.join(args.out_dir,"summary.csv"),index=False)
-
-        model_ckpt = os.path.join(args.out_dir, "SubSpec_Apr_15_4.pt")
-        torch.save(model.state_dict(), model_ckpt)
-
-        
-
-    else:
-
-        dummy_loader,_ ,_ =set_loaders_multi_sub(args.data_path,args.batch_sz,True,)
-        
-        train_loader,val_loader,test_loader =set_loaders_multi_sub(
-            args.data_path,args.batch_sz,split_stream,args.fs,
+        train_loader,test_loader,class_weights = loso_loader(
+            subject_csv_map,test_sub,32,True,True,True
         )
 
-        model = QEEGNET(t_max=train_loader.dataset.t_max,**model_args).to(device)
 
-        history,_=train_model(model,train_loader,val_loader,device,**train_args)
-        y_true,y_pred = testing(model,test_loader,device)
-        plots(history,y_true,y_pred,args.out_dir)
+        model = QEEGNET(**model_args).to(device)
 
-        model_ckpt = os.path.join(args.out_dir, "NOSubSpec_Apr_15_1.pt")
-        torch.save(model.state_dict(), model_ckpt)
+        history,best_val_acc = train_model(model,train_loader,test_loader,device,class_weights,**train_args)
+
+        pred,true,conf = evaluate_subject(model,test_loader,device)
+
+        correct = (pred==true)
+
+        loso_res.append({"subject":test_sub,"true_label":true,
+                         "pred_label":pred,"correct":int(correct),"best_window_accu":best_val_acc})
+        
+        os.makedirs(args.out_dir,exist_ok=True)
+
+        pd.DataFrame(loso_res).to_csv(os.path.join(args.out_dir,"loso_results.csv"),index=False,mode='a')
+
+     
+        y_true_windows,y_pred_windows = testing(model,test_loader,device)
+        plots(history=history,y_true=y_true_windows,y_pred=y_pred_windows,out_dir=args.out_dir,fold=str(test_sub))
+
+
+    results_df = pd.DataFrame(loso_res)
+    plots_loso_summary(results_df=results_df,out_dir=args.out_dir)
 
     print("pipeline completed !!")
 
