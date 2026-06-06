@@ -5,22 +5,15 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import random
-import mne
-from torch.nn.modules.module import Module
 from torch.utils.data import DataLoader,Dataset
 import random
-import pennylane as qml
 from tqdm import tqdm
 from scipy.signal import butter,filtfilt
-from sklearn.preprocessing import LabelEncoder
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report,confusion_matrix,ConfusionMatrixDisplay
+from sklearn.metrics import confusion_matrix,ConfusionMatrixDisplay
 from sklearn.covariance import LedoitWolf
-import time
 from pathlib import Path
 from scipy.signal import iirnotch
 
-from pyriemann.estimation import Covariances
 from pyriemann.utils.mean import mean_riemann
 from pyriemann.utils.base import invsqrtm
 import argparse
@@ -95,35 +88,6 @@ class SSE(torch.nn.Module):
 
         return torch.mul(x,out)
 
-class Hamil_embed(torch.nn.Module):
-
-    def __init__(self, n_qubits,band_freqs=None,*args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-
-        self.n_qubits = n_qubits
-        self.default_freqs = torch.tensor(
-            [10.0,10.0,12.0,20.0,25.0,8.0,4.0,35.0,50.0],dtype=torch.float32
-        )
-
-        if band_freqs is None:
-
-            freqs = self.default_freqs[:n_qubits]
-            # e^(-i*H*X[)k])
-            # e^*(i*x[k]/2)+e^(-I.x[k])/2
-            #
-
-
-        else:
-            freqs = torch.tensor(band_freqs,dtype=torch.float32)
-
-        self.freqs = torch.nn.Parameter(freqs)
-
-        self.phi = torch.nn.Parameter(torch.zeros(n_qubits))
-
-    def forward(self,x):
-        for k in range(self.n_qubits):
-            angle = 2.0*self.freqs[k]*x[k]
-            qml.Rot(self.phi[k],angle,-self.phi[k],wires=k) # 3 rotations , rz(tita),ry(beta),rz(alpha)
 
 class CS_SE(torch.nn.Module):
 
@@ -289,86 +253,7 @@ def split_sub_uni(x,fs=250):
 
     return x_motor,x_uni
 
-class BCICdataset(Dataset):
-    
-    def __init__(self,df,fs=200,split_stream=False,M_star=None,*args,**kwargs):
 
-        super().__init__(*args,**kwargs)
-
-        map = {"left":0,"right":1,"foot":2,"tongue":3}
-        data = df.copy()
-
-        self.eeg_cols = [c for c in data.columns if c.startswith("EEG")]
-        self.n_channels = len(self.eeg_cols)
-
-        self.split_stream = split_stream
-
-        data["label_int"] = data["label"].map(map)
-
-        grouped = data.groupby(['patient','epoch'])
-
-        self.t_max = grouped.size().min()
-
-        motor,univ,raw,y,p = [],[],[],[],[]
-
-        raw_epochs=[]
-
-
-        for (id,epoch),temp in grouped:
-
-            if epoch < 0:
-                continue
-
-            temp = temp.sort_values("time")
-            x = temp[self.eeg_cols].values.T.astype(np.float32) # C,T
-
-            x = x[:,:self.t_max]
-
-            if self.split_stream:
-                xm,xu = split_sub_uni(x,fs)
-                motor.append(xm)
-                univ.append(xu)
-            else:
-                raw.append(x)
-
-
-            y.append(temp["label_int"].iloc[0])
-            p.append(id)
-
-        raw_epochs = np.array(raw,dtype=np.float32)
-
-        if M_star is not None:
-
-            print(f"reiman appllying")
-
-            normed_epochs = reimann_whiten(raw_epochs,M_star)
-        
-        else:
-            mean = raw_epochs.mean(axis=2,keepdims=True)
-            std = raw_epochs.std(axis=2,keepdims=True)+1e-8
-
-            normed = ((raw_epochs-mean)/std).astype(np.float32)
-        y_arr = np.array(y,dtype=np.float32)
-        self.y = torch.tensor(y_arr,dtype=torch.long)
-        self.patient_ids = np.array(p)
-
-        if self.split_stream:
-
-            self.x_sub = torch.tensor(np.array(motor)).unsqueeze(1)
-            self.x_univ = torch.tensor(np.array(univ)).unsqueeze(1)
-
-        else:
-            self.x_raw = torch.tensor(np.array(raw)).unsqueeze(1)
-
-    def __len__(self):
-
-        return len(self.y)
-    
-    def __getitem__(self, key):
-        
-        if self.split_stream:
-            return self.x_sub[key],self.x_univ[key],self.y[key]
-        return self.x_raw[key],self.y[key]
 
 class OpenNeurodataset(Dataset):
 
@@ -391,7 +276,7 @@ def load_subject(source,label,apply_bandpass=True,apply_notch=True):
     if isinstance(source,pd.DataFrame):
         df = source
     else:
-        df = pd.read_csv(path)
+        df = pd.read_csv(source)
 
     signal = df[EEG_CHANNELS].values.T.astype(np.float32) # 19,T
 
@@ -406,239 +291,239 @@ def load_subject(source,label,apply_bandpass=True,apply_notch=True):
 
     return windows,labels
 
-class HamilEmbed(torch.nn.Module):
+class Mamba_block(torch.nn.Module):
 
-    def __init__(self,n_qubits,band_freqs=None,*args,**kwargs):
-        super().__init__(*args,**kwargs)
+    def __init__(self,d_model,d_state=16,d_conv=4,expand=2):
 
-        def_freqs = [10.0,10.0,12.0,20.0,8.0,4.0,35.0,50.0,10.0]
-        def_freqs = [f*0.1 for f in def_freqs]
-        self.n_qubits = n_qubits
+        super().__init__()
 
-        if band_freqs is None:
+        self.d_model = d_model
+        self.d_state = d_state
+        self.d_inner = d_model*expand
 
-            freqs=def_freqs
-        else:
-            freqs = band_freqs
+        self.in_proj = torch.nn.Linear(d_model,2*self.d_inner,bias=False)
 
-        self.register_buffer("freqs",torch.tensor(freqs,dtype=torch.float32))
-
-        self.phi = torch.nn.Parameter(torch.randn(self.n_qubits)*0.1)
-
-    # def embed(self,x):
-
-    #     for k in range(self.n_qubits):
-
-    #         angle = 2*self.freqs[k]*x[k]
-
-    #         qml.Rot(self.phi[k],angle,-self.phi[k],wires=k)
-
-class VQC(torch.nn.Module):
-
-    def __init__(self,n_qubits,n_layers,use_hamil,band_freqs=None,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-
-        self.n_qubits = n_qubits
-        self.n_layers = n_layers
-        self.use_hamil = use_hamil
-
-        n_pairs = self.n_qubits*(self.n_qubits-1)//2
-
-        self.n_out = self.n_qubits + n_pairs
-
-        # self.weights = torch.nn.Parameter(torch.randn(self.n_layers,self.n_qubits)*2*np.pi)
-        self.weights2 = torch.nn.Parameter(torch.randn(self.n_layers,self.n_qubits,3)*2*np.pi)
-
-
-        self.ham_emb = HamilEmbed(self.n_qubits,band_freqs)
-
-        dev = qml.device('lightning.qubit',wires=self.n_qubits)
-
-
-        @qml.qnode(dev,interface="torch",diff_method="adjoint")
-
-        def circuit(inputs,weights,phi,freqs):
-
-            if use_hamil:
-
-                for k in range(self.n_qubits):
-                    angle = 2*freqs[k]*inputs[k]
-                    qml.Rot(phi[k],angle,-phi[k],wires=k)
-            
-            else:
-
-                for k in range(self.n_qubits):
-                    qml.RY(inputs[k],wires=k)
-
-            
-
-            for l in range(self.n_layers):
-
-                # for i in range(self.n_qubits):
-
-                #     qml.CNOT(wires=[i,(i+1)%self.n_qubits])
-
-                for i in range(self.n_qubits-1):
-
-                    qml.CNOT(wires=[i,(i+1)])
-                    
-
-                # for i in range(self.n_qubits):
-
-                #     qml.RY(weights[l,i],wires=i)
-
-                for i in range(self.n_qubits):
-                    qml.RZ(weights[l,i,0],wires=i)
-                    qml.RY(weights[l,i,1],wires=i)
-                    qml.RX(weights[l,i,2],wires=i)
-
-
-            single = [qml.expval(qml.PauliZ(i)) for i in range(self.n_qubits)]
-
-            pairs = [qml.expval(qml.PauliZ(i)@qml.PauliZ(j)) for i in range(self.n_qubits) for j in range(i+1,self.n_qubits)]
-
-            return tuple(single+pairs)
+        self.conv1d = torch.nn.Conv1d(in_channels=self.d_inner,out_channels=self.d_inner,kernel_size=d_conv,
+                                      groups=self.d_inner,padding=d_conv-1,bias=True)
         
+        self.x_proj = torch.nn.Linear(self.d_inner,d_state*2,bias=False)
 
-        self.circuit = circuit
+        self.dt_proj = torch.nn.Linear(self.d_inner,self.d_inner,bias=True)
 
+        A = torch.arange(1,d_state+1,dtype=torch.float32).unsqueeze(0)
+        A =A.expand(self.d_inner,-1)
+        self.log_A = torch.nn.Parameter(torch.log(A))
+
+        self.D = torch.nn.Parameter(torch.ones(self.d_inner))
+
+        self.out_proj = torch.nn.Linear(self.d_inner,d_model,bias=False)
+
+        self.norm = torch.nn.LayerNorm(d_model)
+
+    def ssm(self,x):
+
+        B,L,d = x.shape
+
+        BC = self.x_proj(x) # b,l,2*d_state
+        B_t = BC[:,:,:self.d_state] # b,l,d_state
+        C_t = BC[:,:,self.d_state:] # b,l,d_state
+
+
+        dt = torch.nn.functional.softplus(self.dt_proj(x)) # b,l,d_inner
+
+        A = -torch.exp(self.log_A) # d_inner,d_state
+
+        h = torch.zeros(B,d,self.d_state,device=x.device,dtype=x.dtype) # B,d_inner,d_state
+
+        ys=[]
+
+        for t in range(L):
+
+            dt_t = dt[:,t,:].unsqueeze(-1) # b,d_inner,1
+            A_bar = torch.exp(dt_t*A) # b,d_inner,d_state
+            B_bar = dt_t*B_t[:,t,:].unsqueeze(1) # b,d_inner,d_state
+            x_t = x[:,t,:].unsqueeze(-1)    # b,d_inner,1
+
+            h = A_bar *h +B_bar*x_t
+
+            y_t = (h*C_t[:,t,:].unsqueeze(1)).sum(-1)
+
+            ys.append(y_t)
+
+        y = torch.stack(ys,dim=1)
+        y = y+x*self.D
+
+        return y
+    
     def forward(self,x):
 
-        raw = self.circuit(x.detach(), self.weights2, self.ham_emb.phi, self.ham_emb.freqs)
-        out = torch.stack(list(raw)).float()
-        # print("out shape : ",out.shape)
+        residual = x
+        x = self.norm(x)
 
-        return out
- 
-class QEEGNET(torch.nn.Module):
+        xz = self.in_proj(x) # b,l,2*d_inner
+        x_b = xz[:,:,:self.d_inner] # ssm
+        z = xz[:,:,self.d_inner:] # gate
 
-    def __init__(self,n_qubits=9,n_classes=4,n_layers=4,n_channels=22,dropout=0.25
-                 ,red_ratio=2,in_channels=1,use_hamil=True,band_freqs=None,lambda_reg=0.01,t_max=1000,*args,**kwargs):
+        x_b = x_b.transpose(1, 2) # (b, d_inner, l)
+        x_b = self.conv1d(x_b)[:, :, :x.shape[1]]  
+        x_b = x_b.transpose(1, 2) # (b, l, d_inner)
+        x_b = torch.nn.functional.silu(x_b)
+
+        x_b=self.ssm(x_b)
+
+        z=torch.nn.functional.silu(z)
+        out = x_b*z
+
+        out = self.out_proj(out)
+
+        return out+residual
+    
+class MambaModule(torch.nn.Module):
+
+    def __init__(self, d_input: int, d_model: int = 64,
+                 n_layers: int = 2, d_state: int = 16, seq_len: int = 8):
+        
+        super().__init__()
+
+        self.d_model = d_model
+        self.seq_len = seq_len
+        self.n_out   = d_model
+
+        self.input_proj = torch.nn.Sequential(
+            torch.nn.Linear(d_input, d_model * seq_len),
+            torch.nn.GELU(),
+        )
+
+        self.blocks = torch.nn.ModuleList([
+            Mamba_block(d_model=d_model, d_state=d_state) for _ in range(n_layers)
+        ])
+
+        self.norm = torch.nn.LayerNorm(d_model)
+
+    def forward(self,x) :
+     
+        
+        x = self.input_proj(x) #(b, d_model * seq_len)
+        x = x.view(x.size(0), self.seq_len,self.d_model)# (b, seq_len, d_model)
+
+        for block in self.blocks:
+            x = block(x) # (b, seq_len, d_model)
+
+        x = self.norm(x)
+
+        x = x.mean(dim=1) # (b, d_model)
+        return x
+    
+class MAMBANET(torch.nn.Module):
+
+    def __init__(self,n_classes: int = 3, n_channels: int = 19,dropout: float = 0.25, red_ratio: int = 2,
+                 in_channels: int = 1, d_model: int = 64,n_layers: int = 2, d_state: int = 16,
+                 seq_len: int = 8, t_max: int = 1000,lambda_reg: float = 0.01,*args,**kwargs):
         
         super().__init__(*args,**kwargs)
 
         self.lambda_reg=lambda_reg
-        self.n_qubits = n_qubits
 
         self.cnn = Convmodule(in_channels,n_channels,red_ratio,dropout,t_max=t_max)
 
-        self.pre_quant = torch.nn.Sequential(torch.nn.Linear(self.cnn.flatten_sz,n_qubits)
-                                             ,torch.nn.Tanh())
-        
-        self.vqc = VQC(n_qubits,n_layers,use_hamil,band_freqs)
+        self.mamba = MambaModule(d_input=self.cnn.flatten_sz,d_model=d_model,n_layers=n_layers,d_state=d_state,seq_len=seq_len)
 
-        self.final_head = torch.nn.Linear(self.vqc.n_out,n_classes)
+        self.final_head = torch.nn.Linear(d_model,n_classes)
 
     def forward(self,x):
 
-        feats = self.cnn(x)
+        feats = self.cnn(x) # b,flatten_sz
         # print("feats shape:", feats.shape)
 
-        encoding = self.pre_quant(feats)
-        # print("ENCODING STATS (MIN,MAX,STD) ", encoding.min(), encoding.max(), encoding.std())
-        # encoding_cpu=encoding.cpu()
-        all_rows = [self.vqc(encoding[i].detach()) for i in range(encoding.shape[0])]
-        # q_out = torch.stack(all_rows,dim=0).float().to(feats.device) # b,n_out
-        q_out = torch.stack(all_rows,dim=0).float()
-        # print("q_out shape : ",q_out.shape)
-        # q_out = self.vqc(encoding).float()
+        feats = self.mamba(feats) # b,d_model
+        logits = self.final_head(feats) # b,n_classes
 
-        logits = self.final_head(q_out)
+        return logits,feats 
 
-        z_vals = q_out[:,:self.n_qubits]
-
-        return logits,z_vals   
-
-def loss_fn(logits,z_vals,targets,criteria,lambda_reg):
+def loss_fn(logits,feats,targets,criteria,lambda_reg):
 
     cross_entro_loss = criteria(logits,targets)
-    avg_variance = z_vals.var(dim=0).mean()
+   
+    return cross_entro_loss,cross_entro_loss.item(),0.0
 
-    # total = cross_entro_loss - lambda_reg*avg_variance
-    total = cross_entro_loss
-
-    return total,cross_entro_loss.item(),avg_variance.item()
-
-def loso_loader(subject_map, test_sub, batch_sz=32, use_reimann=True, apply_bandpass=True, apply_notch=True):
+def loso_loader(subject_map, test_sub, batch_sz=32, use_reimann=True,
+                apply_bandpass=True, apply_notch=True):
 
     train_subjects = {k: v for k, v in subject_map.items() if k != test_sub}
     test_subjects  = {test_sub: subject_map[test_sub]}
 
-    train_win_list, train_labels_list = [], []
-    subject_window_cache = {}
-    all_covs = []
-
-    for sub_id, (source, label) in train_subjects.items():
-
-        w, _ = load_subject(source, label, apply_bandpass, apply_notch)
-        subject_window_cache[sub_id] = w          # cache for pass 2
-
-        if use_reimann:
-            covs = compute_reg_covar(w)
-            all_covs.append(covs)
+    M_star = None
 
     if use_reimann:
-        all_covs  = np.concatenate(all_covs, axis=0)
-        all_covs  = all_covs + 1e-6 * np.eye(all_covs.shape[1])
-        M_star    = mean_riemann(all_covs)
+        print(" pass 1 computing covariances...")
+        all_covs = []
+        for sub_id, (source, label) in train_subjects.items():
+            w, _ = load_subject(source, label, apply_bandpass, apply_notch)
+            all_covs.append(compute_reg_covar(w))
+            del w
+        all_covs = np.concatenate(all_covs, axis=0)
+        all_covs = all_covs + 1e-6 * np.eye(all_covs.shape[1])
+        M_star   = mean_riemann(all_covs)
         del all_covs
-        print("m_star fitted")
-    else:
-        M_star = None
+        print("  M_star fitted.")
 
-    print("loading and whitening windows")
+    print(" pass 2 loading and whitening...")
+    train_win_list, train_labels_list = [], []
 
     for sub_id, (source, label) in train_subjects.items():
-
-        w = subject_window_cache[sub_id]
-        l = np.full(len(w), label, dtype=np.int64)
-
+        w, l = load_subject(source, label, apply_bandpass, apply_notch)
         if M_star is not None:
             w = reimann_whiten(w, M_star)
-
         train_win_list.append(w)
         train_labels_list.append(l)
         del w
 
-    del subject_window_cache
-
     test_win_list, test_labels_list = [], []
 
     for sub_id, (source, label) in test_subjects.items():
-
         w, l = load_subject(source, label, apply_bandpass, apply_notch)
-
         if M_star is not None:
             w = reimann_whiten(w, M_star)
-
         test_win_list.append(w)
         test_labels_list.append(l)
+        del w
 
+    # ── Concatenate ───────────────────────────────────────────────────────────
     train_windows = np.concatenate(train_win_list,    axis=0)
     train_labels  = np.concatenate(train_labels_list, axis=0)
     test_windows  = np.concatenate(test_win_list,     axis=0)
     test_labels   = np.concatenate(test_labels_list,  axis=0)
-
     del train_win_list, train_labels_list, test_win_list, test_labels_list
 
-    train_class_cnts = Counter(train_labels.tolist())
+    counts  = Counter(train_labels.tolist())
     n_total = len(train_labels)
     n_cls   = len(LABLE_MAP)
     weights = torch.tensor(
-        [n_total / (n_cls * train_class_cnts[c]) for c in range(n_cls)],
-        dtype=torch.float32
+        [n_total / (n_cls * counts[c]) for c in range(n_cls)],
+        dtype=torch.float32,
     )
+
+            # after whitening, before building datasets
+    print("train windows stats — mean:", train_windows.mean(), "std:", train_windows.std())
+    print("test windows stats  — mean:", test_windows.mean(),  "std:", test_windows.std())
+    print("train labels distribution:", Counter(train_labels.tolist()))
+    print("test  labels distribution:", Counter(test_labels.tolist()))
 
     train_ds = OpenNeurodataset(train_windows, train_labels)
     test_ds  = OpenNeurodataset(test_windows,  test_labels)
-
     del train_windows, test_windows
 
-    train_loader = DataLoader(train_ds, batch_sz, shuffle=True,  num_workers=8, pin_memory=True, drop_last=False)
-    test_loader  = DataLoader(test_ds,  batch_sz, shuffle=False, num_workers=4, drop_last=False)
+    train_loader = DataLoader(train_ds, batch_size=batch_sz, shuffle=True,
+                              num_workers=4, pin_memory=True,  drop_last=False)
+    test_loader  = DataLoader(test_ds,  batch_size=batch_sz, shuffle=False,
+                              num_workers=4, pin_memory=False, drop_last=False)
+    
+
+
 
     return train_loader, test_loader, weights
 
+@torch.no_grad()
 def evaluate_subject(model,loader,device):
 
     model.eval()
@@ -720,11 +605,15 @@ def train_model(model,train_loader,val_loader,device,class_weights,epochs=200,lr
 
     criterion = torch.nn.CrossEntropyLoss(weight=class_weights.to(device),label_smoothing=0.1)
 
-    cnn_params =list(model.cnn.parameters()) + list(model.pre_quant.parameters())
-    vqc_params= list(model.vqc.parameters())
-    optimizer = torch.optim.AdamW(
-        [{'params':cnn_params,'lr':lr,'weight_decay':weight_decay},
-         {'params':vqc_params,'lr':5e-2,'weight_decay':weight_decay}] )
+    cnn_params = list(model.cnn.parameters())
+    mamba_params = list(model.mamba.parameters()) + list(model.final_head.parameters())
+
+    optimizer = torch.optim.AdamW([
+        {'params':cnn_params,'lr':lr,'weight_decay':weight_decay},
+        {'params':mamba_params,'lr':lr*2,'weight_decay':weight_decay}
+    ] )
+
+
 
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer=optimizer,T_max=epochs,eta_min=lr*0.001)
 
@@ -953,7 +842,7 @@ def get_args():
     p.add_argument("--in_channels",type=int,default=1)
     p.add_argument("--n_qubits",type=int,default=4)
     p.add_argument("--use_hamil",action="store_true")
-    p.add_argument("--n_layers",type=int,default=2,help="no of quantum layers")
+    p.add_argument("--n_layers",type=int,default=3,help="no of mamba layers")
     p.add_argument("--band_freqs",type=float,nargs="+",default=None)
     p.add_argument("--lambda_reg",type=float,default=0.01)
     p.add_argument("--n_epochs",type=int,default=50)
@@ -972,6 +861,9 @@ def get_args():
     p.set_defaults(use_riemann=True)
     p.add_argument("--data_match",type=str,default="/home/ganeshka/MICCAI/ds004504-download/parts.tsv")
     p.add_argument("--file_tree",type=str,default="/home/ganeshka/MICCAI/ds004504-download/derivatives")
+    p.add_argument("--d_model",type=int,default=64)
+    p.add_argument("--d_state",type=int,default=16)
+    p.add_argument("--seq_len",type=int,default=8)
     return p.parse_args()
 
 
@@ -1014,18 +906,38 @@ if __name__ =="__main__":
 
 
 
+    # add temporarily in main, after building subject_csv_map
+    from collections import Counter
+
+    label_counts = Counter()
+    for sub_id, (source, label) in subject_csv_map.items():
+        label_counts[label] += 1
+
+    print("Subject distribution in your subset:")
+    print(f"  AD (0): {label_counts[0]} subjects")
+    print(f"  CN (1): {label_counts[1]} subjects")  
+    print(f"  FTD(2): {label_counts[2]} subjects")
+
+    # also print which subject is being tested each fold
+    # and what label they have
+    for test_sub in subset_subjects:
+        _, label = subject_csv_map[test_sub]
+        print(f"  fold test subject {test_sub} → label {label}")
+
+
+
     model_args = dict(
-        n_qubits= args.n_qubits,
-        n_classes= args.n_classes,
-        n_layers  = args.n_layers,
-        n_channels= args.n_channels,
-        dropout = args.dropout,
-        red_ratio = args.red_ratio,
-        in_channels= args.in_channels,
-        use_hamil= args.use_hamil,
-        band_freqs = args.band_freqs,
-        lambda_reg= args.lambda_reg,
-        t_max = WIN_SAMPLES,
+        n_classes   = 3,
+    n_channels  = 19,
+    dropout     = args.dropout,
+    red_ratio   = args.red_ratio,
+    in_channels = 1,
+    d_model     = 64,    # add to argparse: --d_model
+    n_layers    = 2,     # add to argparse: --n_layers
+    d_state     = 16,    # add to argparse: --d_state
+    seq_len     = 8,     # add to argparse: --seq_len
+    t_max       = WIN_SAMPLES,
+    lambda_reg  = args.lambda_reg,
     )
 
     train_args= dict(
@@ -1046,14 +958,14 @@ if __name__ =="__main__":
 
     for fold_idx,test_sub in enumerate(subjects_subset):
 
-        print(f" current fold {fold_idx+1}/{len(all_subjects)} and test is {test_sub}")
+        print(f" current fold {fold_idx+1}/{len(subjects_subset)} and test is {test_sub}")
 
         train_loader,test_loader,class_weights = loso_loader(
             subject_csv_map,test_sub,32,True,True,True
         )
 
 
-        model = QEEGNET(**model_args).to(device)
+        model =MAMBANET(**model_args).to(device)
 
         history,best_val_acc = train_model(model,train_loader,test_loader,device,class_weights,**train_args)
 
@@ -1066,7 +978,7 @@ if __name__ =="__main__":
         
         os.makedirs(args.out_dir,exist_ok=True)
 
-        pd.DataFrame(loso_res).to_csv(os.path.join(args.out_dir,"loso_results.csv"),index=False,mode='a')
+        pd.DataFrame(loso_res).to_csv(os.path.join(args.out_dir,"loso_results.csv"),index=False,mode='w')
 
      
         y_true_windows,y_pred_windows = testing(model,test_loader,device)

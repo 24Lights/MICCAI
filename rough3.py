@@ -4,6 +4,9 @@ import mne
 
 shapes = []
 
+label_set = pd.read_csv("/home/ganeshka/MICCAI/ds004504-download/participants.tsv",sep="\t")
+
+
 for root,dir,files in os.walk("/home/ganeshka/MICCAI/ds004504-download/derivatives"):
 
     # print("root is : ",root)
@@ -25,6 +28,8 @@ for root,dir,files in os.walk("/home/ganeshka/MICCAI/ds004504-download/derivativ
 
             data = data_raw.to_data_frame()
             # print(f"{root}/separated/{file}_upd.csv")
+
+            merged = data
         
             data.to_csv(f"/home/ganeshka/MICCAI/ds004504-download//separated/{file}_upd.csv",index=False)
 
