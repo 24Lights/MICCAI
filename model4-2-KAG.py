@@ -89,7 +89,6 @@ class SSE(torch.nn.Module):
 
         return torch.mul(x,out)
 
-
 class CS_SE(torch.nn.Module):
 
     def __init__(self,n_channels,red_ratio,*args,**kwargs):
@@ -234,8 +233,6 @@ def split_sub_uni(x,fs=250):
 
     return x_motor,x_uni
 
-
-
 class OpenNeurodataset(Dataset):
 
     def __init__(self,windows,labels,*args,**kwargs) :
@@ -272,7 +269,6 @@ def load_subject(source,label,apply_bandpass=True,apply_notch=True):
 
     return windows,labels
 
-
 class BandpowerBranch(torch.nn.Module):
   
 
@@ -281,6 +277,7 @@ class BandpowerBranch(torch.nn.Module):
         "theta": (4,  8),
         "alpha": (8,  13),
         "beta":  (13, 30),
+        "gamma":(31,50),
     }
 
     def __init__(self, n_channels: int = 19, fs: float = 500.0):
@@ -475,7 +472,7 @@ class MAMBANET(torch.nn.Module):
         cnn_feats = self.cnn(x) # b,flatten_sz
         # print("feats shape:", feats.shape)
         band_feats = self.bandpower(x)
-
+                                                      
         feats  = torch.cat([cnn_feats, band_feats], dim=-1)
         feats = self.mamba(feats) # b,d_model
         logits = self.final_head(feats) # b,n_classes
@@ -530,7 +527,6 @@ def loso_loader(subject_map, test_subs, batch_sz=32, use_reimann=True,
         test_labels_list.append(l)
         del w
 
-    # ── Concatenate ───────────────────────────────────────────────────────────
     train_windows = np.concatenate(train_win_list,    axis=0)
     train_labels  = np.concatenate(train_labels_list, axis=0)
     test_windows  = np.concatenate(test_win_list,     axis=0)
@@ -561,7 +557,6 @@ def loso_loader(subject_map, test_subs, batch_sz=32, use_reimann=True,
                               num_workers=4, pin_memory=False, drop_last=False)
 
     return train_loader, test_loader, weights
-
 
 def loso_multi_loader(train_map,test_subs,subject_map,batch_sz=32,
                       use_reimann=True,apply_bandpass=True,apply_notch=True):
@@ -829,7 +824,6 @@ def testing(model,loader,device):
     print(f"TEST LOSS : {total_loss/total:.4f}| TEST AACCURACY : {accuracy:.2f}")
     return y_true,y_pred
 
-
 def plots(history, y_true, y_pred, out_dir, fold="", classes=("AD","CN","FTD")):
     """
     Saves a 3-panel plot per LOSO fold:
@@ -1063,25 +1057,6 @@ if __name__ =="__main__":
     print(f"safe possible number to sample  : {min_subs} ")
 
 
-    balanced_bucket = {} 
-
-    for k,v in class_buckets.items():
-
-        sample = random.sample(v,min_subs)
-
-        balanced_bucket[k]= sample
-
-    
-    n_folds = min_subs
-
-    folds = []
-
-    for i in range(n_folds):
-
-        test_subs = [balanced_bucket[cls][i] for cls in sorted(balanced_bucket)]
-
-        folds.append(test_subs)
-
     model_args = dict(
         n_classes   = 3,
     n_channels  = 19,
@@ -1103,6 +1078,28 @@ if __name__ =="__main__":
         patience     = args.patience,
     )
 
+
+
+    balanced_bucket = {} 
+
+    for k,v in class_buckets.items():
+
+        sample = random.sample(v,min_subs)
+
+        balanced_bucket[k]= sample
+
+    
+    n_folds = min_subs
+
+    folds = []
+
+    for i in range(n_folds):
+
+        test_subs = [balanced_bucket[cls][i] for cls in sorted(balanced_bucket)]
+
+        folds.append(test_subs)
+
+    
     all_subjects = list(subject_csv_map.keys())
 
     subjects_subset = random.sample(all_subjects,len(all_subjects)//4)

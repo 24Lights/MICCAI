@@ -1,0 +1,539 @@
+using device is :  cuda
+['040', '085', '057', '041', '035', '055', '023', '018', '075', '014', '058', '013', '015', '028', '072', '071', '051', '077', '017', '049', '053', '088']
+total subjects : ['060', '003', '012', '057', '015', '048', '034', '010', '043', '025', '033', '014', '087', '018', '085', '080', '059', '023', '009', '004', '002', '021', '020', '039', '008', '049', '070', '071', '055', '051', '032', '035', '050', '079', '027', '041', '081', '082', '042', '078', '006', '026', '045', '054', '084', '019', '011', '052', '062', '065', '001', '076', '022', '053', '013', '086', '047', '031', '083', '064', '038', '068', '024', '044', '077', '061', '067', '074', '063', '075', '066', '030', '005', '016', '017', '058', '046', '007', '072', '029', '056', '040', '088', '069', '073', '028', '036', '037'] 
+subjects in each class : {1: 8, 0: 8, 2: 6}
+safe possible number to sample  : 6 
+22
+ current fold 1/6 and test subs are  ['017', '040', '085']
+pass 1 start 
+M_star fitted 
+pass 2
+training set : Counter({0: 5904, 1: 5558, 2: 3501}) | test set : Counter({1: 964, 0: 842, 2: 559})
+training:   1%|          | 1/100 [00:11<19:38, 11.90s/it]
+EPOCH NO :   1 , train_accu :0.8612 , val_accur : 0.6507 , train_loss : 0.5599 , val_loss : 1.0610
+training:   2%|▏         | 2/100 [00:24<19:46, 12.11s/it]
+EPOCH NO :   2 , train_accu :0.9795 , val_accur : 0.6761 , train_loss : 0.3481 , val_loss : 1.2285
+training:   3%|▎         | 3/100 [00:35<19:16, 11.92s/it]
+EPOCH NO :   3 , train_accu :0.9879 , val_accur : 0.6545 , train_loss : 0.3321 , val_loss : 1.3368
+training:   4%|▍         | 4/100 [00:47<18:58, 11.86s/it]
+EPOCH NO :   4 , train_accu :0.9897 , val_accur : 0.6605 , train_loss : 0.3274 , val_loss : 1.3529
+training:   5%|▌         | 5/100 [00:59<18:41, 11.81s/it]
+EPOCH NO :   5 , train_accu :0.9912 , val_accur : 0.7159 , train_loss : 0.3229 , val_loss : 1.1655
+training:   6%|▌         | 6/100 [01:11<18:27, 11.78s/it]
+EPOCH NO :   6 , train_accu :0.9927 , val_accur : 0.6567 , train_loss : 0.3204 , val_loss : 1.3535
+training:   7%|▋         | 7/100 [01:22<18:11, 11.74s/it]
+EPOCH NO :   7 , train_accu :0.9933 , val_accur : 0.7222 , train_loss : 0.3193 , val_loss : 1.1305
+training:   8%|▊         | 8/100 [01:34<18:00, 11.74s/it]
+EPOCH NO :   8 , train_accu :0.9949 , val_accur : 0.6664 , train_loss : 0.3163 , val_loss : 1.3563
+training:   9%|▉         | 9/100 [01:46<17:49, 11.75s/it]
+EPOCH NO :   9 , train_accu :0.9948 , val_accur : 0.6939 , train_loss : 0.3153 , val_loss : 1.2344
+training:  10%|█         | 10/100 [01:58<17:38, 11.76s/it]
+EPOCH NO :  10 , train_accu :0.9960 , val_accur : 0.6858 , train_loss : 0.3136 , val_loss : 1.2710
+training:  11%|█         | 11/100 [02:09<17:27, 11.78s/it]
+EPOCH NO :  11 , train_accu :0.9965 , val_accur : 0.6490 , train_loss : 0.3135 , val_loss : 1.3918
+training:  12%|█▏        | 12/100 [02:21<17:17, 11.79s/it]
+EPOCH NO :  12 , train_accu :0.9961 , val_accur : 0.6275 , train_loss : 0.3139 , val_loss : 1.4120
+training:  13%|█▎        | 13/100 [02:33<17:06, 11.80s/it]
+EPOCH NO :  13 , train_accu :0.9969 , val_accur : 0.6334 , train_loss : 0.3118 , val_loss : 1.4114
+training:  14%|█▍        | 14/100 [02:45<16:51, 11.76s/it]
+EPOCH NO :  14 , train_accu :0.9982 , val_accur : 0.6000 , train_loss : 0.3098 , val_loss : 1.5756
+training:  15%|█▌        | 15/100 [02:56<16:37, 11.73s/it]
+EPOCH NO :  15 , train_accu :0.9973 , val_accur : 0.7366 , train_loss : 0.3113 , val_loss : 1.0830
+training:  16%|█▌        | 16/100 [03:08<16:26, 11.75s/it]
+EPOCH NO :  16 , train_accu :0.9981 , val_accur : 0.6926 , train_loss : 0.3099 , val_loss : 1.2284
+training:  17%|█▋        | 17/100 [03:20<16:11, 11.71s/it]
+EPOCH NO :  17 , train_accu :0.9974 , val_accur : 0.7175 , train_loss : 0.3100 , val_loss : 1.1481
+training:  18%|█▊        | 18/100 [03:31<15:58, 11.69s/it]
+EPOCH NO :  18 , train_accu :0.9984 , val_accur : 0.6364 , train_loss : 0.3086 , val_loss : 1.4621
+training:  19%|█▉        | 19/100 [03:43<15:45, 11.67s/it]
+EPOCH NO :  19 , train_accu :0.9980 , val_accur : 0.6228 , train_loss : 0.3096 , val_loss : 1.4074
+training:  20%|██        | 20/100 [03:55<15:34, 11.68s/it]
+EPOCH NO :  20 , train_accu :0.9981 , val_accur : 0.6753 , train_loss : 0.3092 , val_loss : 1.2232
+training:  21%|██        | 21/100 [04:06<15:24, 11.70s/it]
+EPOCH NO :  21 , train_accu :0.9985 , val_accur : 0.6296 , train_loss : 0.3081 , val_loss : 1.4112
+training:  22%|██▏       | 22/100 [04:18<15:13, 11.71s/it]
+EPOCH NO :  22 , train_accu :0.9988 , val_accur : 0.6059 , train_loss : 0.3079 , val_loss : 1.4740
+training:  23%|██▎       | 23/100 [04:30<15:01, 11.71s/it]
+EPOCH NO :  23 , train_accu :0.9987 , val_accur : 0.6989 , train_loss : 0.3079 , val_loss : 1.1733
+training:  24%|██▍       | 24/100 [04:41<14:46, 11.66s/it]
+EPOCH NO :  24 , train_accu :0.9988 , val_accur : 0.6342 , train_loss : 0.3080 , val_loss : 1.3682
+training:  25%|██▌       | 25/100 [04:53<14:35, 11.67s/it]
+EPOCH NO :  25 , train_accu :0.9988 , val_accur : 0.6558 , train_loss : 0.3085 , val_loss : 1.2875
+training:  26%|██▌       | 26/100 [05:05<14:24, 11.68s/it]
+EPOCH NO :  26 , train_accu :0.9982 , val_accur : 0.6537 , train_loss : 0.3084 , val_loss : 1.3322
+training:  27%|██▋       | 27/100 [05:17<14:12, 11.68s/it]
+EPOCH NO :  27 , train_accu :0.9988 , val_accur : 0.6554 , train_loss : 0.3075 , val_loss : 1.3194
+training:  28%|██▊       | 28/100 [05:28<13:59, 11.65s/it]
+EPOCH NO :  28 , train_accu :0.9990 , val_accur : 0.6643 , train_loss : 0.3073 , val_loss : 1.3099
+training:  29%|██▉       | 29/100 [05:40<13:49, 11.68s/it]
+EPOCH NO :  29 , train_accu :0.9991 , val_accur : 0.6241 , train_loss : 0.3069 , val_loss : 1.3949
+training:  30%|███       | 30/100 [05:51<13:35, 11.65s/it]
+EPOCH NO :  30 , train_accu :0.9985 , val_accur : 0.6465 , train_loss : 0.3080 , val_loss : 1.2842
+training:  31%|███       | 31/100 [06:03<13:23, 11.65s/it]
+EPOCH NO :  31 , train_accu :0.9990 , val_accur : 0.5416 , train_loss : 0.3076 , val_loss : 1.6122
+training:  32%|███▏      | 32/100 [06:15<13:11, 11.63s/it]
+EPOCH NO :  32 , train_accu :0.9990 , val_accur : 0.6203 , train_loss : 0.3074 , val_loss : 1.4198
+training:  33%|███▎      | 33/100 [06:26<12:59, 11.64s/it]
+EPOCH NO :  33 , train_accu :0.9990 , val_accur : 0.6503 , train_loss : 0.3072 , val_loss : 1.2895
+training:  34%|███▍      | 34/100 [06:38<12:49, 11.66s/it]
+EPOCH NO :  34 , train_accu :0.9992 , val_accur : 0.6626 , train_loss : 0.3067 , val_loss : 1.2300
+training:  34%|███▍      | 34/100 [06:50<13:16, 12.07s/it]
+EPOCH NO :  35 , train_accu :0.9993 , val_accur : 0.5696 , train_loss : 0.3063 , val_loss : 1.5807
+early stop
+
+ sub : 017 | true = 0 | pred = 0 ==> YES
+ sub : 040 | true = 1 | pred = 0 ==> NO
+ sub : 085 | true = 2 | pred = 0 ==> NO
+TEST LOSS : 0.8907| TEST AACCURACY : 0.74
+  plot saved → /kaggle/working/results/017_040_085_05-06-2026_06-53-37/017_040_085_05-06-2026_06-53-37.png
+ current fold 2/6 and test subs are  ['018', '041', '088']
+pass 1 start 
+M_star fitted 
+pass 2
+training set : Counter({0: 5902, 1: 5637, 2: 3277}) | test set : Counter({1: 885, 0: 844, 2: 783})
+training:   1%|          | 1/100 [00:11<19:07, 11.59s/it]
+EPOCH NO :   1 , train_accu :0.8751 , val_accur : 0.6907 , train_loss : 0.5491 , val_loss : 0.9010
+training:   2%|▏         | 2/100 [00:23<18:56, 11.59s/it]
+EPOCH NO :   2 , train_accu :0.9706 , val_accur : 0.7886 , train_loss : 0.3682 , val_loss : 0.7525
+training:   3%|▎         | 3/100 [00:34<18:52, 11.68s/it]
+EPOCH NO :   3 , train_accu :0.9816 , val_accur : 0.7178 , train_loss : 0.3466 , val_loss : 0.9649
+training:   4%|▍         | 4/100 [00:46<18:43, 11.70s/it]
+EPOCH NO :   4 , train_accu :0.9868 , val_accur : 0.7050 , train_loss : 0.3362 , val_loss : 1.0049
+training:   5%|▌         | 5/100 [00:58<18:28, 11.66s/it]
+EPOCH NO :   5 , train_accu :0.9881 , val_accur : 0.7054 , train_loss : 0.3320 , val_loss : 1.0590
+training:   6%|▌         | 6/100 [01:09<18:15, 11.65s/it]
+EPOCH NO :   6 , train_accu :0.9897 , val_accur : 0.8364 , train_loss : 0.3292 , val_loss : 0.7168
+training:   7%|▋         | 7/100 [01:21<18:03, 11.65s/it]
+EPOCH NO :   7 , train_accu :0.9915 , val_accur : 0.8515 , train_loss : 0.3268 , val_loss : 0.7131
+training:   8%|▊         | 8/100 [01:33<17:46, 11.59s/it]
+EPOCH NO :   8 , train_accu :0.9929 , val_accur : 0.7508 , train_loss : 0.3246 , val_loss : 0.9429
+training:   9%|▉         | 9/100 [01:44<17:38, 11.63s/it]
+EPOCH NO :   9 , train_accu :0.9934 , val_accur : 0.7444 , train_loss : 0.3223 , val_loss : 0.9635
+training:  10%|█         | 10/100 [01:56<17:26, 11.62s/it]
+EPOCH NO :  10 , train_accu :0.9946 , val_accur : 0.8308 , train_loss : 0.3207 , val_loss : 0.7538
+training:  11%|█         | 11/100 [02:08<17:17, 11.66s/it]
+EPOCH NO :  11 , train_accu :0.9958 , val_accur : 0.7377 , train_loss : 0.3188 , val_loss : 1.0227
+training:  12%|█▏        | 12/100 [02:19<17:04, 11.65s/it]
+EPOCH NO :  12 , train_accu :0.9949 , val_accur : 0.8272 , train_loss : 0.3200 , val_loss : 0.7418
+training:  13%|█▎        | 13/100 [02:31<16:52, 11.64s/it]
+EPOCH NO :  13 , train_accu :0.9961 , val_accur : 0.7166 , train_loss : 0.3172 , val_loss : 1.0794
+training:  14%|█▍        | 14/100 [02:43<16:41, 11.65s/it]
+EPOCH NO :  14 , train_accu :0.9957 , val_accur : 0.8296 , train_loss : 0.3182 , val_loss : 0.7417
+training:  15%|█▌        | 15/100 [02:54<16:30, 11.66s/it]
+EPOCH NO :  15 , train_accu :0.9960 , val_accur : 0.7512 , train_loss : 0.3172 , val_loss : 0.9997
+training:  16%|█▌        | 16/100 [03:06<16:15, 11.61s/it]
+EPOCH NO :  16 , train_accu :0.9969 , val_accur : 0.7751 , train_loss : 0.3160 , val_loss : 0.9663
+training:  17%|█▋        | 17/100 [03:17<16:03, 11.60s/it]
+EPOCH NO :  17 , train_accu :0.9963 , val_accur : 0.7966 , train_loss : 0.3158 , val_loss : 0.8373
+training:  18%|█▊        | 18/100 [03:29<15:50, 11.59s/it]
+EPOCH NO :  18 , train_accu :0.9968 , val_accur : 0.6624 , train_loss : 0.3158 , val_loss : 1.2985
+training:  19%|█▉        | 19/100 [03:40<15:36, 11.56s/it]
+EPOCH NO :  19 , train_accu :0.9968 , val_accur : 0.7420 , train_loss : 0.3155 , val_loss : 1.0152
+training:  20%|██        | 20/100 [03:52<15:24, 11.56s/it]
+EPOCH NO :  20 , train_accu :0.9980 , val_accur : 0.7902 , train_loss : 0.3150 , val_loss : 0.8724
+training:  21%|██        | 21/100 [04:04<15:17, 11.62s/it]
+EPOCH NO :  21 , train_accu :0.9976 , val_accur : 0.8336 , train_loss : 0.3153 , val_loss : 0.7774
+training:  22%|██▏       | 22/100 [04:15<15:05, 11.61s/it]
+EPOCH NO :  22 , train_accu :0.9980 , val_accur : 0.8539 , train_loss : 0.3137 , val_loss : 0.6836
+training:  23%|██▎       | 23/100 [04:27<14:52, 11.59s/it]
+EPOCH NO :  23 , train_accu :0.9982 , val_accur : 0.8248 , train_loss : 0.3134 , val_loss : 0.7947
+training:  24%|██▍       | 24/100 [04:38<14:39, 11.57s/it]
+EPOCH NO :  24 , train_accu :0.9983 , val_accur : 0.8738 , train_loss : 0.3134 , val_loss : 0.6430
+training:  25%|██▌       | 25/100 [04:50<14:28, 11.58s/it]
+EPOCH NO :  25 , train_accu :0.9981 , val_accur : 0.8400 , train_loss : 0.3135 , val_loss : 0.7291
+training:  26%|██▌       | 26/100 [05:02<14:18, 11.60s/it]
+EPOCH NO :  26 , train_accu :0.9989 , val_accur : 0.8674 , train_loss : 0.3121 , val_loss : 0.6595
+training:  27%|██▋       | 27/100 [05:13<14:06, 11.59s/it]
+EPOCH NO :  27 , train_accu :0.9982 , val_accur : 0.7799 , train_loss : 0.3128 , val_loss : 0.9321
+training:  28%|██▊       | 28/100 [05:25<13:52, 11.56s/it]
+EPOCH NO :  28 , train_accu :0.9986 , val_accur : 0.8694 , train_loss : 0.3127 , val_loss : 0.6618
+training:  29%|██▉       | 29/100 [05:36<13:41, 11.57s/it]
+EPOCH NO :  29 , train_accu :0.9987 , val_accur : 0.8320 , train_loss : 0.3121 , val_loss : 0.7342
+training:  30%|███       | 30/100 [05:48<13:34, 11.63s/it]
+EPOCH NO :  30 , train_accu :0.9988 , val_accur : 0.8654 , train_loss : 0.3123 , val_loss : 0.7009
+training:  31%|███       | 31/100 [06:00<13:24, 11.66s/it]
+EPOCH NO :  31 , train_accu :0.9989 , val_accur : 0.8288 , train_loss : 0.3118 , val_loss : 0.8228
+training:  32%|███▏      | 32/100 [06:11<13:10, 11.63s/it]
+EPOCH NO :  32 , train_accu :0.9981 , val_accur : 0.8455 , train_loss : 0.3129 , val_loss : 0.7182
+training:  33%|███▎      | 33/100 [06:23<12:58, 11.62s/it]
+EPOCH NO :  33 , train_accu :0.9989 , val_accur : 0.8571 , train_loss : 0.3116 , val_loss : 0.6606
+training:  34%|███▍      | 34/100 [06:34<12:45, 11.60s/it]
+EPOCH NO :  34 , train_accu :0.9992 , val_accur : 0.7922 , train_loss : 0.3114 , val_loss : 0.8854
+training:  35%|███▌      | 35/100 [06:46<12:33, 11.59s/it]
+EPOCH NO :  35 , train_accu :0.9991 , val_accur : 0.8754 , train_loss : 0.3114 , val_loss : 0.6206
+training:  36%|███▌      | 36/100 [06:58<12:20, 11.58s/it]
+EPOCH NO :  36 , train_accu :0.9987 , val_accur : 0.8758 , train_loss : 0.3119 , val_loss : 0.6171
+training:  37%|███▋      | 37/100 [07:09<12:11, 11.60s/it]
+EPOCH NO :  37 , train_accu :0.9992 , val_accur : 0.8348 , train_loss : 0.3117 , val_loss : 0.7405
+training:  38%|███▊      | 38/100 [07:21<11:59, 11.60s/it]
+EPOCH NO :  38 , train_accu :0.9994 , val_accur : 0.8718 , train_loss : 0.3111 , val_loss : 0.6669
+training:  39%|███▉      | 39/100 [07:32<11:45, 11.57s/it]
+EPOCH NO :  39 , train_accu :0.9992 , val_accur : 0.8694 , train_loss : 0.3115 , val_loss : 0.6681
+training:  40%|████      | 40/100 [07:44<11:35, 11.59s/it]
+EPOCH NO :  40 , train_accu :0.9991 , val_accur : 0.8722 , train_loss : 0.3121 , val_loss : 0.6490
+training:  41%|████      | 41/100 [07:56<11:24, 11.60s/it]
+EPOCH NO :  41 , train_accu :0.9991 , val_accur : 0.8360 , train_loss : 0.3116 , val_loss : 0.7827
+training:  42%|████▏     | 42/100 [08:07<11:10, 11.56s/it]
+EPOCH NO :  42 , train_accu :0.9995 , val_accur : 0.8531 , train_loss : 0.3107 , val_loss : 0.6860
+training:  43%|████▎     | 43/100 [08:19<11:00, 11.59s/it]
+EPOCH NO :  43 , train_accu :0.9992 , val_accur : 0.8025 , train_loss : 0.3111 , val_loss : 0.8745
+training:  44%|████▍     | 44/100 [08:30<10:46, 11.54s/it]
+EPOCH NO :  44 , train_accu :0.9993 , val_accur : 0.9021 , train_loss : 0.3107 , val_loss : 0.5862
+training:  45%|████▌     | 45/100 [08:42<10:34, 11.53s/it]
+EPOCH NO :  45 , train_accu :0.9997 , val_accur : 0.8818 , train_loss : 0.3106 , val_loss : 0.6644
+training:  46%|████▌     | 46/100 [08:53<10:23, 11.54s/it]
+EPOCH NO :  46 , train_accu :0.9992 , val_accur : 0.8439 , train_loss : 0.3111 , val_loss : 0.7152
+training:  47%|████▋     | 47/100 [09:05<10:11, 11.55s/it]
+EPOCH NO :  47 , train_accu :0.9997 , val_accur : 0.8611 , train_loss : 0.3104 , val_loss : 0.6540
+training:  48%|████▊     | 48/100 [09:16<09:59, 11.54s/it]
+EPOCH NO :  48 , train_accu :0.9997 , val_accur : 0.8149 , train_loss : 0.3106 , val_loss : 0.8825
+training:  49%|████▉     | 49/100 [09:28<09:48, 11.55s/it]
+EPOCH NO :  49 , train_accu :0.9995 , val_accur : 0.8121 , train_loss : 0.3109 , val_loss : 0.8421
+training:  50%|█████     | 50/100 [09:39<09:39, 11.58s/it]
+EPOCH NO :  50 , train_accu :0.9996 , val_accur : 0.8567 , train_loss : 0.3105 , val_loss : 0.6804
+training:  51%|█████     | 51/100 [09:51<09:28, 11.61s/it]
+EPOCH NO :  51 , train_accu :0.9991 , val_accur : 0.8869 , train_loss : 0.3112 , val_loss : 0.5954
+training:  52%|█████▏    | 52/100 [10:03<09:18, 11.63s/it]
+EPOCH NO :  52 , train_accu :0.9996 , val_accur : 0.8404 , train_loss : 0.3105 , val_loss : 0.7224
+training:  53%|█████▎    | 53/100 [10:15<09:07, 11.65s/it]
+EPOCH NO :  53 , train_accu :0.9994 , val_accur : 0.8396 , train_loss : 0.3111 , val_loss : 0.7065
+training:  54%|█████▍    | 54/100 [10:26<08:55, 11.64s/it]
+EPOCH NO :  54 , train_accu :0.9996 , val_accur : 0.8280 , train_loss : 0.3106 , val_loss : 0.7408
+training:  55%|█████▌    | 55/100 [10:38<08:43, 11.64s/it]
+EPOCH NO :  55 , train_accu :0.9997 , val_accur : 0.8666 , train_loss : 0.3105 , val_loss : 0.7040
+training:  56%|█████▌    | 56/100 [10:49<08:31, 11.62s/it]
+EPOCH NO :  56 , train_accu :0.9995 , val_accur : 0.8328 , train_loss : 0.3108 , val_loss : 0.7623
+training:  57%|█████▋    | 57/100 [11:01<08:21, 11.67s/it]
+EPOCH NO :  57 , train_accu :0.9995 , val_accur : 0.8519 , train_loss : 0.3106 , val_loss : 0.7107
+training:  58%|█████▊    | 58/100 [11:13<08:09, 11.65s/it]
+EPOCH NO :  58 , train_accu :0.9995 , val_accur : 0.7930 , train_loss : 0.3106 , val_loss : 0.8365
+training:  59%|█████▉    | 59/100 [11:24<07:56, 11.62s/it]
+EPOCH NO :  59 , train_accu :0.9997 , val_accur : 0.8587 , train_loss : 0.3104 , val_loss : 0.6605
+training:  60%|██████    | 60/100 [11:36<07:45, 11.63s/it]
+EPOCH NO :  60 , train_accu :0.9999 , val_accur : 0.8595 , train_loss : 0.3099 , val_loss : 0.7298
+training:  61%|██████    | 61/100 [11:48<07:34, 11.64s/it]
+EPOCH NO :  61 , train_accu :0.9994 , val_accur : 0.8941 , train_loss : 0.3107 , val_loss : 0.5864
+training:  62%|██████▏   | 62/100 [11:59<07:22, 11.65s/it]
+EPOCH NO :  62 , train_accu :0.9994 , val_accur : 0.8276 , train_loss : 0.3108 , val_loss : 0.7393
+training:  63%|██████▎   | 63/100 [12:11<07:10, 11.63s/it]
+EPOCH NO :  63 , train_accu :0.9998 , val_accur : 0.8615 , train_loss : 0.3102 , val_loss : 0.6731
+training:  63%|██████▎   | 63/100 [12:22<07:16, 11.79s/it]
+EPOCH NO :  64 , train_accu :0.9999 , val_accur : 0.8567 , train_loss : 0.3099 , val_loss : 0.6724
+early stop
+
+ sub : 018 | true = 0 | pred = 1 ==> NO
+ sub : 041 | true = 1 | pred = 1 ==> YES
+ sub : 088 | true = 2 | pred = 1 ==> NO
+TEST LOSS : 0.3659| TEST AACCURACY : 0.90
+  plot saved → /kaggle/working/results/018_041_088_05-06-2026_06-53-37/018_041_088_05-06-2026_06-53-37.png
+ current fold 3/6 and test subs are  ['028', '055', '075']
+pass 1 start 
+M_star fitted 
+pass 2
+training set : Counter({0: 5929, 1: 5709, 2: 3313}) | test set : Counter({0: 817, 1: 813, 2: 747})
+training:   1%|          | 1/100 [00:11<19:47, 12.00s/it]
+EPOCH NO :   1 , train_accu :0.8492 , val_accur : 0.4384 , train_loss : 0.5788 , val_loss : 1.6354
+training:   2%|▏         | 2/100 [00:23<19:20, 11.85s/it]
+EPOCH NO :   2 , train_accu :0.9707 , val_accur : 0.6134 , train_loss : 0.3678 , val_loss : 1.2737
+training:   3%|▎         | 3/100 [00:35<19:05, 11.81s/it]
+EPOCH NO :   3 , train_accu :0.9832 , val_accur : 0.6109 , train_loss : 0.3432 , val_loss : 1.3635
+training:   4%|▍         | 4/100 [00:47<18:53, 11.81s/it]
+EPOCH NO :   4 , train_accu :0.9876 , val_accur : 0.6310 , train_loss : 0.3352 , val_loss : 1.3464
+training:   5%|▌         | 5/100 [00:58<18:37, 11.77s/it]
+EPOCH NO :   5 , train_accu :0.9882 , val_accur : 0.5776 , train_loss : 0.3316 , val_loss : 1.5633
+training:   6%|▌         | 6/100 [01:10<18:23, 11.74s/it]
+EPOCH NO :   6 , train_accu :0.9908 , val_accur : 0.6508 , train_loss : 0.3280 , val_loss : 1.2829
+training:   7%|▋         | 7/100 [01:22<18:11, 11.73s/it]
+EPOCH NO :   7 , train_accu :0.9912 , val_accur : 0.6533 , train_loss : 0.3271 , val_loss : 1.3134
+training:   8%|▊         | 8/100 [01:34<18:00, 11.75s/it]
+EPOCH NO :   8 , train_accu :0.9922 , val_accur : 0.7358 , train_loss : 0.3251 , val_loss : 1.0259
+training:   9%|▉         | 9/100 [01:45<17:46, 11.72s/it]
+EPOCH NO :   9 , train_accu :0.9930 , val_accur : 0.6752 , train_loss : 0.3228 , val_loss : 1.2296
+training:  10%|█         | 10/100 [01:57<17:32, 11.69s/it]
+EPOCH NO :  10 , train_accu :0.9940 , val_accur : 0.6222 , train_loss : 0.3215 , val_loss : 1.4076
+training:  11%|█         | 11/100 [02:09<17:23, 11.72s/it]
+EPOCH NO :  11 , train_accu :0.9946 , val_accur : 0.6925 , train_loss : 0.3210 , val_loss : 1.2032
+training:  12%|█▏        | 12/100 [02:21<17:14, 11.75s/it]
+EPOCH NO :  12 , train_accu :0.9946 , val_accur : 0.6618 , train_loss : 0.3207 , val_loss : 1.3132
+training:  13%|█▎        | 13/100 [02:32<17:00, 11.73s/it]
+EPOCH NO :  13 , train_accu :0.9961 , val_accur : 0.6361 , train_loss : 0.3174 , val_loss : 1.3672
+training:  14%|█▍        | 14/100 [02:44<16:47, 11.71s/it]
+EPOCH NO :  14 , train_accu :0.9966 , val_accur : 0.7345 , train_loss : 0.3170 , val_loss : 1.0370
+training:  15%|█▌        | 15/100 [02:56<16:41, 11.78s/it]
+EPOCH NO :  15 , train_accu :0.9964 , val_accur : 0.7602 , train_loss : 0.3162 , val_loss : 0.9840
+training:  16%|█▌        | 16/100 [03:08<16:29, 11.77s/it]
+EPOCH NO :  16 , train_accu :0.9959 , val_accur : 0.6050 , train_loss : 0.3176 , val_loss : 1.5383
+training:  17%|█▋        | 17/100 [03:19<16:15, 11.75s/it]
+EPOCH NO :  17 , train_accu :0.9962 , val_accur : 0.7169 , train_loss : 0.3167 , val_loss : 1.0785
+training:  18%|█▊        | 18/100 [03:31<15:58, 11.69s/it]
+EPOCH NO :  18 , train_accu :0.9971 , val_accur : 0.6310 , train_loss : 0.3152 , val_loss : 1.3654
+training:  19%|█▉        | 19/100 [03:43<15:45, 11.68s/it]
+EPOCH NO :  19 , train_accu :0.9967 , val_accur : 0.6849 , train_loss : 0.3159 , val_loss : 1.2544
+training:  20%|██        | 20/100 [03:54<15:37, 11.71s/it]
+EPOCH NO :  20 , train_accu :0.9964 , val_accur : 0.6706 , train_loss : 0.3163 , val_loss : 1.3016
+training:  21%|██        | 21/100 [04:06<15:23, 11.70s/it]
+EPOCH NO :  21 , train_accu :0.9979 , val_accur : 0.6761 , train_loss : 0.3136 , val_loss : 1.2903
+training:  22%|██▏       | 22/100 [04:18<15:11, 11.68s/it]
+EPOCH NO :  22 , train_accu :0.9977 , val_accur : 0.6403 , train_loss : 0.3149 , val_loss : 1.3485
+training:  23%|██▎       | 23/100 [04:29<14:58, 11.67s/it]
+EPOCH NO :  23 , train_accu :0.9969 , val_accur : 0.5848 , train_loss : 0.3145 , val_loss : 1.5731
+training:  24%|██▍       | 24/100 [04:41<14:47, 11.67s/it]
+EPOCH NO :  24 , train_accu :0.9983 , val_accur : 0.6761 , train_loss : 0.3129 , val_loss : 1.2832
+training:  25%|██▌       | 25/100 [04:53<14:34, 11.66s/it]
+EPOCH NO :  25 , train_accu :0.9974 , val_accur : 0.6420 , train_loss : 0.3144 , val_loss : 1.4079
+training:  26%|██▌       | 26/100 [05:04<14:20, 11.63s/it]
+EPOCH NO :  26 , train_accu :0.9982 , val_accur : 0.7505 , train_loss : 0.3129 , val_loss : 1.0197
+training:  27%|██▋       | 27/100 [05:16<14:10, 11.66s/it]
+EPOCH NO :  27 , train_accu :0.9989 , val_accur : 0.6828 , train_loss : 0.3122 , val_loss : 1.3041
+training:  28%|██▊       | 28/100 [05:27<13:58, 11.65s/it]
+EPOCH NO :  28 , train_accu :0.9982 , val_accur : 0.5305 , train_loss : 0.3132 , val_loss : 1.7226
+training:  29%|██▉       | 29/100 [05:39<13:47, 11.66s/it]
+EPOCH NO :  29 , train_accu :0.9986 , val_accur : 0.6533 , train_loss : 0.3124 , val_loss : 1.3826
+training:  30%|███       | 30/100 [05:51<13:35, 11.65s/it]
+EPOCH NO :  30 , train_accu :0.9989 , val_accur : 0.6496 , train_loss : 0.3118 , val_loss : 1.4119
+training:  31%|███       | 31/100 [06:02<13:24, 11.66s/it]
+EPOCH NO :  31 , train_accu :0.9987 , val_accur : 0.6567 , train_loss : 0.3119 , val_loss : 1.3604
+training:  32%|███▏      | 32/100 [06:14<13:14, 11.68s/it]
+EPOCH NO :  32 , train_accu :0.9986 , val_accur : 0.6672 , train_loss : 0.3123 , val_loss : 1.2797
+training:  33%|███▎      | 33/100 [06:26<13:02, 11.69s/it]
+EPOCH NO :  33 , train_accu :0.9986 , val_accur : 0.6576 , train_loss : 0.3119 , val_loss : 1.3449
+training:  34%|███▍      | 34/100 [06:38<12:51, 11.69s/it]
+EPOCH NO :  34 , train_accu :0.9986 , val_accur : 0.6727 , train_loss : 0.3122 , val_loss : 1.2509
+training:  34%|███▍      | 34/100 [06:49<13:15, 12.05s/it]
+EPOCH NO :  35 , train_accu :0.9992 , val_accur : 0.6542 , train_loss : 0.3116 , val_loss : 1.3477
+early stop
+
+ sub : 028 | true = 0 | pred = 0 ==> YES
+ sub : 055 | true = 1 | pred = 1 ==> YES
+ sub : 075 | true = 2 | pred = 0 ==> NO
+TEST LOSS : 0.7926| TEST AACCURACY : 0.76
+  plot saved → /kaggle/working/results/028_055_075_05-06-2026_06-53-37/028_055_075_05-06-2026_06-53-37.png
+ current fold 4/6 and test subs are  ['014', '057', '072']
+pass 1 start 
+M_star fitted 
+pass 2
+training set : Counter({0: 5813, 1: 5727, 2: 3404}) | test set : Counter({0: 933, 1: 795, 2: 656})
+training:   1%|          | 1/100 [00:11<19:26, 11.79s/it]
+EPOCH NO :   1 , train_accu :0.8665 , val_accur : 0.6611 , train_loss : 0.5495 , val_loss : 1.2333
+training:   2%|▏         | 2/100 [00:23<19:25, 11.90s/it]
+EPOCH NO :   2 , train_accu :0.9746 , val_accur : 0.6946 , train_loss : 0.3593 , val_loss : 1.0944
+training:   3%|▎         | 3/100 [00:35<19:07, 11.83s/it]
+EPOCH NO :   3 , train_accu :0.9830 , val_accur : 0.6590 , train_loss : 0.3412 , val_loss : 1.1807
+training:   4%|▍         | 4/100 [00:47<18:50, 11.78s/it]
+EPOCH NO :   4 , train_accu :0.9850 , val_accur : 0.6183 , train_loss : 0.3336 , val_loss : 1.2874
+training:   5%|▌         | 5/100 [00:59<18:40, 11.79s/it]
+EPOCH NO :   5 , train_accu :0.9896 , val_accur : 0.4690 , train_loss : 0.3275 , val_loss : 1.7205
+training:   6%|▌         | 6/100 [01:10<18:25, 11.76s/it]
+EPOCH NO :   6 , train_accu :0.9912 , val_accur : 0.7005 , train_loss : 0.3261 , val_loss : 1.1624
+training:   7%|▋         | 7/100 [01:22<18:08, 11.71s/it]
+EPOCH NO :   7 , train_accu :0.9926 , val_accur : 0.7156 , train_loss : 0.3227 , val_loss : 1.1046
+training:   8%|▊         | 8/100 [01:33<17:56, 11.70s/it]
+EPOCH NO :   8 , train_accu :0.9933 , val_accur : 0.7152 , train_loss : 0.3208 , val_loss : 1.1177
+training:   9%|▉         | 9/100 [01:45<17:44, 11.69s/it]
+EPOCH NO :   9 , train_accu :0.9944 , val_accur : 0.7152 , train_loss : 0.3182 , val_loss : 1.1185
+training:  10%|█         | 10/100 [01:57<17:36, 11.73s/it]
+EPOCH NO :  10 , train_accu :0.9951 , val_accur : 0.6762 , train_loss : 0.3169 , val_loss : 1.2328
+training:  11%|█         | 11/100 [02:09<17:24, 11.73s/it]
+EPOCH NO :  11 , train_accu :0.9952 , val_accur : 0.7148 , train_loss : 0.3170 , val_loss : 1.1302
+training:  12%|█▏        | 12/100 [02:20<17:11, 11.72s/it]
+EPOCH NO :  12 , train_accu :0.9951 , val_accur : 0.6451 , train_loss : 0.3166 , val_loss : 1.2733
+training:  13%|█▎        | 13/100 [02:32<16:59, 11.72s/it]
+EPOCH NO :  13 , train_accu :0.9967 , val_accur : 0.6804 , train_loss : 0.3142 , val_loss : 1.1463
+training:  14%|█▍        | 14/100 [02:44<16:47, 11.71s/it]
+EPOCH NO :  14 , train_accu :0.9969 , val_accur : 0.7177 , train_loss : 0.3141 , val_loss : 1.0941
+training:  15%|█▌        | 15/100 [02:56<16:34, 11.70s/it]
+EPOCH NO :  15 , train_accu :0.9954 , val_accur : 0.7093 , train_loss : 0.3161 , val_loss : 1.0817
+training:  16%|█▌        | 16/100 [03:07<16:26, 11.74s/it]
+EPOCH NO :  16 , train_accu :0.9971 , val_accur : 0.7580 , train_loss : 0.3135 , val_loss : 1.0179
+training:  17%|█▋        | 17/100 [03:19<16:13, 11.73s/it]
+EPOCH NO :  17 , train_accu :0.9979 , val_accur : 0.6904 , train_loss : 0.3118 , val_loss : 1.1591
+training:  18%|█▊        | 18/100 [03:31<16:02, 11.74s/it]
+EPOCH NO :  18 , train_accu :0.9977 , val_accur : 0.6883 , train_loss : 0.3121 , val_loss : 1.1624
+training:  19%|█▉        | 19/100 [03:43<15:51, 11.74s/it]
+EPOCH NO :  19 , train_accu :0.9977 , val_accur : 0.6166 , train_loss : 0.3120 , val_loss : 1.3169
+training:  20%|██        | 20/100 [03:54<15:36, 11.71s/it]
+EPOCH NO :  20 , train_accu :0.9979 , val_accur : 0.7257 , train_loss : 0.3116 , val_loss : 1.0925
+training:  21%|██        | 21/100 [04:06<15:25, 11.71s/it]
+EPOCH NO :  21 , train_accu :0.9985 , val_accur : 0.7336 , train_loss : 0.3110 , val_loss : 1.0565
+training:  22%|██▏       | 22/100 [04:18<15:13, 11.71s/it]
+EPOCH NO :  22 , train_accu :0.9979 , val_accur : 0.7416 , train_loss : 0.3120 , val_loss : 1.0270
+training:  23%|██▎       | 23/100 [04:29<14:58, 11.67s/it]
+EPOCH NO :  23 , train_accu :0.9983 , val_accur : 0.6657 , train_loss : 0.3104 , val_loss : 1.2274
+training:  24%|██▍       | 24/100 [04:41<14:47, 11.67s/it]
+EPOCH NO :  24 , train_accu :0.9980 , val_accur : 0.6976 , train_loss : 0.3110 , val_loss : 1.1491
+training:  25%|██▌       | 25/100 [04:53<14:38, 11.72s/it]
+EPOCH NO :  25 , train_accu :0.9987 , val_accur : 0.7072 , train_loss : 0.3101 , val_loss : 1.1237
+training:  26%|██▌       | 26/100 [05:05<14:30, 11.76s/it]
+EPOCH NO :  26 , train_accu :0.9989 , val_accur : 0.6133 , train_loss : 0.3095 , val_loss : 1.2732
+training:  27%|██▋       | 27/100 [05:16<14:17, 11.75s/it]
+EPOCH NO :  27 , train_accu :0.9987 , val_accur : 0.6946 , train_loss : 0.3098 , val_loss : 1.1488
+training:  28%|██▊       | 28/100 [05:28<14:05, 11.75s/it]
+EPOCH NO :  28 , train_accu :0.9985 , val_accur : 0.7009 , train_loss : 0.3100 , val_loss : 1.1460
+training:  29%|██▉       | 29/100 [05:40<13:57, 11.79s/it]
+EPOCH NO :  29 , train_accu :0.9987 , val_accur : 0.7156 , train_loss : 0.3101 , val_loss : 1.1089
+training:  30%|███       | 30/100 [05:52<13:43, 11.76s/it]
+EPOCH NO :  30 , train_accu :0.9987 , val_accur : 0.6615 , train_loss : 0.3101 , val_loss : 1.2217
+training:  31%|███       | 31/100 [06:03<13:31, 11.76s/it]
+EPOCH NO :  31 , train_accu :0.9983 , val_accur : 0.6875 , train_loss : 0.3105 , val_loss : 1.1478
+training:  32%|███▏      | 32/100 [06:15<13:18, 11.75s/it]
+EPOCH NO :  32 , train_accu :0.9988 , val_accur : 0.6946 , train_loss : 0.3091 , val_loss : 1.1712
+training:  33%|███▎      | 33/100 [06:27<13:06, 11.74s/it]
+EPOCH NO :  33 , train_accu :0.9993 , val_accur : 0.7013 , train_loss : 0.3084 , val_loss : 1.1214
+training:  34%|███▍      | 34/100 [06:39<12:55, 11.75s/it]
+EPOCH NO :  34 , train_accu :0.9992 , val_accur : 0.6548 , train_loss : 0.3090 , val_loss : 1.2131
+training:  35%|███▌      | 35/100 [06:50<12:42, 11.74s/it]
+EPOCH NO :  35 , train_accu :0.9993 , val_accur : 0.6426 , train_loss : 0.3086 , val_loss : 1.2491
+training:  35%|███▌      | 35/100 [07:02<13:04, 12.08s/it]
+EPOCH NO :  36 , train_accu :0.9993 , val_accur : 0.6695 , train_loss : 0.3084 , val_loss : 1.1371
+early stop
+
+ sub : 014 | true = 0 | pred = 0 ==> YES
+ sub : 057 | true = 1 | pred = 1 ==> YES
+ sub : 072 | true = 2 | pred = 0 ==> NO
+TEST LOSS : 0.8333| TEST AACCURACY : 0.76
+  plot saved → /kaggle/working/results/014_057_072_05-06-2026_06-53-37/014_057_072_05-06-2026_06-53-37.png
+ current fold 5/6 and test subs are  ['035', '049', '071']
+pass 1 start 
+M_star fitted 
+pass 2
+training set : Counter({0: 6006, 1: 5743, 2: 3443}) | test set : Counter({1: 779, 0: 740, 2: 617})
+training:   1%|          | 1/100 [00:12<19:48, 12.00s/it]
+EPOCH NO :   1 , train_accu :0.8612 , val_accur : 0.6980 , train_loss : 0.5560 , val_loss : 1.1282
+training:   2%|▏         | 2/100 [00:23<19:33, 11.97s/it]
+EPOCH NO :   2 , train_accu :0.9716 , val_accur : 0.7299 , train_loss : 0.3643 , val_loss : 1.0670
+training:   3%|▎         | 3/100 [00:35<19:18, 11.95s/it]
+EPOCH NO :   3 , train_accu :0.9822 , val_accur : 0.7308 , train_loss : 0.3438 , val_loss : 1.0892
+training:   4%|▍         | 4/100 [00:47<19:07, 11.95s/it]
+EPOCH NO :   4 , train_accu :0.9851 , val_accur : 0.7163 , train_loss : 0.3389 , val_loss : 1.1735
+training:   5%|▌         | 5/100 [00:59<18:43, 11.82s/it]
+EPOCH NO :   5 , train_accu :0.9893 , val_accur : 0.6910 , train_loss : 0.3286 , val_loss : 1.2849
+training:   6%|▌         | 6/100 [01:11<18:30, 11.81s/it]
+EPOCH NO :   6 , train_accu :0.9903 , val_accur : 0.7135 , train_loss : 0.3269 , val_loss : 1.1301
+training:   7%|▋         | 7/100 [01:23<18:21, 11.85s/it]
+EPOCH NO :   7 , train_accu :0.9912 , val_accur : 0.7303 , train_loss : 0.3248 , val_loss : 1.0928
+training:   8%|▊         | 8/100 [01:34<18:08, 11.83s/it]
+EPOCH NO :   8 , train_accu :0.9923 , val_accur : 0.7200 , train_loss : 0.3237 , val_loss : 1.1601
+training:   9%|▉         | 9/100 [01:46<18:00, 11.87s/it]
+EPOCH NO :   9 , train_accu :0.9936 , val_accur : 0.7439 , train_loss : 0.3206 , val_loss : 1.0896
+training:  10%|█         | 10/100 [01:58<17:49, 11.88s/it]
+EPOCH NO :  10 , train_accu :0.9947 , val_accur : 0.7107 , train_loss : 0.3183 , val_loss : 1.2338
+training:  11%|█         | 11/100 [02:10<17:33, 11.84s/it]
+EPOCH NO :  11 , train_accu :0.9943 , val_accur : 0.7177 , train_loss : 0.3195 , val_loss : 1.1836
+training:  12%|█▏        | 12/100 [02:22<17:24, 11.87s/it]
+EPOCH NO :  12 , train_accu :0.9945 , val_accur : 0.7388 , train_loss : 0.3180 , val_loss : 1.0637
+training:  13%|█▎        | 13/100 [02:34<17:10, 11.84s/it]
+EPOCH NO :  13 , train_accu :0.9958 , val_accur : 0.7051 , train_loss : 0.3158 , val_loss : 1.1872
+training:  14%|█▍        | 14/100 [02:46<16:58, 11.84s/it]
+EPOCH NO :  14 , train_accu :0.9957 , val_accur : 0.7294 , train_loss : 0.3160 , val_loss : 1.1007
+training:  15%|█▌        | 15/100 [02:57<16:46, 11.84s/it]
+EPOCH NO :  15 , train_accu :0.9967 , val_accur : 0.7453 , train_loss : 0.3144 , val_loss : 1.0608
+training:  16%|█▌        | 16/100 [03:09<16:31, 11.80s/it]
+EPOCH NO :  16 , train_accu :0.9961 , val_accur : 0.7453 , train_loss : 0.3150 , val_loss : 1.0622
+training:  17%|█▋        | 17/100 [03:21<16:22, 11.83s/it]
+EPOCH NO :  17 , train_accu :0.9976 , val_accur : 0.7013 , train_loss : 0.3122 , val_loss : 1.2041
+training:  18%|█▊        | 18/100 [03:33<16:11, 11.84s/it]
+EPOCH NO :  18 , train_accu :0.9973 , val_accur : 0.7935 , train_loss : 0.3127 , val_loss : 0.8727
+training:  19%|█▉        | 19/100 [03:45<15:59, 11.84s/it]
+EPOCH NO :  19 , train_accu :0.9970 , val_accur : 0.7439 , train_loss : 0.3133 , val_loss : 1.0259
+training:  20%|██        | 20/100 [03:57<15:47, 11.84s/it]
+EPOCH NO :  20 , train_accu :0.9976 , val_accur : 0.7350 , train_loss : 0.3123 , val_loss : 1.0946
+training:  21%|██        | 21/100 [04:08<15:34, 11.83s/it]
+EPOCH NO :  21 , train_accu :0.9978 , val_accur : 0.7238 , train_loss : 0.3123 , val_loss : 1.1420
+training:  22%|██▏       | 22/100 [04:20<15:20, 11.80s/it]
+EPOCH NO :  22 , train_accu :0.9976 , val_accur : 0.7182 , train_loss : 0.3124 , val_loss : 1.1607
+training:  23%|██▎       | 23/100 [04:32<15:04, 11.75s/it]
+EPOCH NO :  23 , train_accu :0.9976 , val_accur : 0.7776 , train_loss : 0.3120 , val_loss : 0.9579
+training:  24%|██▍       | 24/100 [04:44<14:55, 11.78s/it]
+EPOCH NO :  24 , train_accu :0.9980 , val_accur : 0.7449 , train_loss : 0.3124 , val_loss : 1.0462
+training:  25%|██▌       | 25/100 [04:55<14:43, 11.79s/it]
+EPOCH NO :  25 , train_accu :0.9980 , val_accur : 0.7200 , train_loss : 0.3122 , val_loss : 1.1574
+training:  26%|██▌       | 26/100 [05:07<14:34, 11.82s/it]
+EPOCH NO :  26 , train_accu :0.9986 , val_accur : 0.7186 , train_loss : 0.3107 , val_loss : 1.1372
+training:  27%|██▋       | 27/100 [05:19<14:21, 11.81s/it]
+EPOCH NO :  27 , train_accu :0.9982 , val_accur : 0.6816 , train_loss : 0.3113 , val_loss : 1.2606
+training:  28%|██▊       | 28/100 [05:31<14:10, 11.82s/it]
+EPOCH NO :  28 , train_accu :0.9986 , val_accur : 0.7341 , train_loss : 0.3109 , val_loss : 1.0748
+training:  29%|██▉       | 29/100 [05:43<13:57, 11.80s/it]
+EPOCH NO :  29 , train_accu :0.9989 , val_accur : 0.7299 , train_loss : 0.3095 , val_loss : 1.1020
+training:  30%|███       | 30/100 [05:54<13:46, 11.80s/it]
+EPOCH NO :  30 , train_accu :0.9987 , val_accur : 0.7551 , train_loss : 0.3106 , val_loss : 1.0091
+training:  31%|███       | 31/100 [06:06<13:33, 11.79s/it]
+EPOCH NO :  31 , train_accu :0.9986 , val_accur : 0.7369 , train_loss : 0.3102 , val_loss : 1.0539
+training:  32%|███▏      | 32/100 [06:18<13:23, 11.81s/it]
+EPOCH NO :  32 , train_accu :0.9994 , val_accur : 0.7453 , train_loss : 0.3095 , val_loss : 1.0465
+training:  33%|███▎      | 33/100 [06:30<13:10, 11.80s/it]
+EPOCH NO :  33 , train_accu :0.9990 , val_accur : 0.7303 , train_loss : 0.3097 , val_loss : 1.0955
+training:  34%|███▍      | 34/100 [06:42<12:57, 11.78s/it]
+EPOCH NO :  34 , train_accu :0.9986 , val_accur : 0.7322 , train_loss : 0.3105 , val_loss : 1.0527
+training:  35%|███▌      | 35/100 [06:53<12:45, 11.78s/it]
+EPOCH NO :  35 , train_accu :0.9989 , val_accur : 0.7191 , train_loss : 0.3095 , val_loss : 1.1152
+training:  36%|███▌      | 36/100 [07:05<12:31, 11.75s/it]
+EPOCH NO :  36 , train_accu :0.9991 , val_accur : 0.7346 , train_loss : 0.3093 , val_loss : 1.0602
+training:  37%|███▋      | 37/100 [07:17<12:21, 11.76s/it]
+EPOCH NO :  37 , train_accu :0.9991 , val_accur : 0.7219 , train_loss : 0.3098 , val_loss : 1.1393
+training:  37%|███▋      | 37/100 [07:29<12:44, 12.14s/it]
+EPOCH NO :  38 , train_accu :0.9989 , val_accur : 0.7303 , train_loss : 0.3099 , val_loss : 1.0880
+early stop
+
+ sub : 035 | true = 0 | pred = 0 ==> YES
+ sub : 049 | true = 1 | pred = 0 ==> NO
+ sub : 071 | true = 2 | pred = 0 ==> NO
+TEST LOSS : 0.6569| TEST AACCURACY : 0.79
+  plot saved → /kaggle/working/results/035_049_071_05-06-2026_06-53-37/035_049_071_05-06-2026_06-53-37.png
+ current fold 6/6 and test subs are  ['023', '053', '077']
+pass 1 start 
+M_star fitted 
+pass 2
+training set : Counter({0: 5913, 1: 5743, 2: 3362}) | test set : Counter({0: 833, 1: 779, 2: 698})
+training:   1%|          | 1/100 [00:11<19:25, 11.77s/it]
+EPOCH NO :   1 , train_accu :0.8624 , val_accur : 0.5740 , train_loss : 0.5640 , val_loss : 1.6869
+training:   2%|▏         | 2/100 [00:23<19:19, 11.84s/it]
+EPOCH NO :   2 , train_accu :0.9712 , val_accur : 0.5264 , train_loss : 0.3669 , val_loss : 1.6891
+training:   3%|▎         | 3/100 [00:35<19:07, 11.83s/it]
+EPOCH NO :   3 , train_accu :0.9798 , val_accur : 0.5407 , train_loss : 0.3463 , val_loss : 1.6816
+training:   4%|▍         | 4/100 [00:47<18:53, 11.80s/it]
+EPOCH NO :   4 , train_accu :0.9869 , val_accur : 0.4606 , train_loss : 0.3352 , val_loss : 1.9501
+training:   5%|▌         | 5/100 [00:59<18:41, 11.81s/it]
+EPOCH NO :   5 , train_accu :0.9890 , val_accur : 0.5255 , train_loss : 0.3306 , val_loss : 1.7515
+training:   6%|▌         | 6/100 [01:10<18:30, 11.81s/it]
+EPOCH NO :   6 , train_accu :0.9918 , val_accur : 0.4333 , train_loss : 0.3256 , val_loss : 2.1541
+training:   7%|▋         | 7/100 [01:22<18:16, 11.79s/it]
+EPOCH NO :   7 , train_accu :0.9925 , val_accur : 0.4082 , train_loss : 0.3245 , val_loss : 2.2835
+training:   8%|▊         | 8/100 [01:34<17:59, 11.73s/it]
+EPOCH NO :   8 , train_accu :0.9935 , val_accur : 0.3784 , train_loss : 0.3216 , val_loss : 2.3906
+training:   9%|▉         | 9/100 [01:46<17:50, 11.77s/it]
+EPOCH NO :   9 , train_accu :0.9944 , val_accur : 0.3468 , train_loss : 0.3199 , val_loss : 2.5631
+training:  10%|█         | 10/100 [01:57<17:42, 11.80s/it]
+EPOCH NO :  10 , train_accu :0.9945 , val_accur : 0.4273 , train_loss : 0.3205 , val_loss : 2.1249
+training:  11%|█         | 11/100 [02:09<17:29, 11.80s/it]
+EPOCH NO :  11 , train_accu :0.9943 , val_accur : 0.3866 , train_loss : 0.3190 , val_loss : 2.2890
+training:  12%|█▏        | 12/100 [02:21<17:16, 11.78s/it]
+EPOCH NO :  12 , train_accu :0.9953 , val_accur : 0.4061 , train_loss : 0.3177 , val_loss : 2.2075
+training:  13%|█▎        | 13/100 [02:33<17:03, 11.76s/it]
+EPOCH NO :  13 , train_accu :0.9964 , val_accur : 0.3610 , train_loss : 0.3166 , val_loss : 2.4258
+training:  14%|█▍        | 14/100 [02:44<16:49, 11.74s/it]
+EPOCH NO :  14 , train_accu :0.9967 , val_accur : 0.3541 , train_loss : 0.3152 , val_loss : 2.4623
+training:  15%|█▌        | 15/100 [02:56<16:36, 11.72s/it]
+EPOCH NO :  15 , train_accu :0.9961 , val_accur : 0.5398 , train_loss : 0.3162 , val_loss : 1.7075
+training:  16%|█▌        | 16/100 [03:08<16:25, 11.73s/it]
+EPOCH NO :  16 , train_accu :0.9961 , val_accur : 0.4589 , train_loss : 0.3158 , val_loss : 2.0153
+training:  17%|█▋        | 17/100 [03:20<16:12, 11.72s/it]
+EPOCH NO :  17 , train_accu :0.9971 , val_accur : 0.4234 , train_loss : 0.3145 , val_loss : 2.1164
+training:  18%|█▊        | 18/100 [03:31<16:03, 11.75s/it]
+EPOCH NO :  18 , train_accu :0.9973 , val_accur : 0.3835 , train_loss : 0.3143 , val_loss : 2.2979
+training:  19%|█▉        | 19/100 [03:43<15:48, 11.71s/it]
+EPOCH NO :  19 , train_accu :0.9974 , val_accur : 0.4394 , train_loss : 0.3138 , val_loss : 2.0287
+training:  20%|██        | 20/100 [03:55<15:37, 11.71s/it]
+EPOCH NO :  20 , train_accu :0.9979 , val_accur : 0.3931 , train_loss : 0.3132 , val_loss : 2.2383
+training:  20%|██        | 20/100 [04:06<16:27, 12.35s/it]
+EPOCH NO :  21 , train_accu :0.9985 , val_accur : 0.3589 , train_loss : 0.3122 , val_loss : 2.4162
+early stop
+
+ sub : 023 | true = 0 | pred = 0 ==> YES
+ sub : 053 | true = 1 | pred = 1 ==> YES
+ sub : 077 | true = 2 | pred = 1 ==> NO
+TEST LOSS : 1.5915| TEST AACCURACY : 0.57
+  plot saved → /kaggle/working/results/023_053_077_05-06-2026_06-53-37/023_053_077_05-06-2026_06-53-37.png
+  LOSO summary plot saved → /kaggle/working/results/loso_summary_05-06-2026_06-53-37.png
+graphs plotted and saved!
+pipeline completed !!
