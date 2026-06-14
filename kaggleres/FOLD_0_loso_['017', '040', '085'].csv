@@ -1,0 +1,4 @@
+fold,subject,true_label,pred_label,correct,best_window_accu
+1,017,0,0,1,1.0
+1,040,1,0,0,1.0
+1,085,2,0,0,1.0

@@ -15,12 +15,15 @@ from pathlib import Path
 from scipy.signal import iirnotch
 from collections import defaultdict
 
+from torch.utils.data import random_split
+
 from pyriemann.utils.mean import mean_riemann
 from pyriemann.utils.base import invsqrtm
 import argparse
 from typing import Counter
 
 from data_cleaner import Datacleaner
+from features import extract_all_features_fast
 
 time_now = datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
 
@@ -235,19 +238,21 @@ def split_sub_uni(x,fs=250):
 
 class OpenNeurodataset(Dataset):
 
-    def __init__(self,windows,labels,*args,**kwargs) :
+    def __init__(self,windows,feats,labels,*args,**kwargs) :
 
         super().__init__(*args,**kwargs)
 
         self.x = torch.tensor(windows,dtype=torch.float32).unsqueeze(1)
         self.y = torch.tensor(labels,dtype=torch.long)
+        self.f = torch.tensor(feats,dtype=torch.float32)
 
     def __len__(self):
         return len(self.y)
     
     def __getitem__(self, index) :
 
-        return self.x[index],self.y[index]
+        return self.x[index],self.f[index],self.y[index]
+    
       
 def load_subject(source,label,apply_bandpass=True,apply_notch=True):
 
@@ -265,9 +270,10 @@ def load_subject(source,label,apply_bandpass=True,apply_notch=True):
         signal = bandpass_filter(signal,1.0,40.0,FS,4)
 
     windows = slide_windows(signal) # N,19,1000
+    feats = np.stack([extract_all_features_fast(w,FS) for w in windows]).astype(np.float32)
     labels = np.full(len(windows),label,dtype=np.int64)
 
-    return windows,labels
+    return windows,feats,labels
 
 class BandpowerBranch(torch.nn.Module):
   
@@ -308,10 +314,7 @@ class BandpowerBranch(torch.nn.Module):
         return band_power
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """
-        x : (B, 1, C, T)
-        returns : (B, n_bands × C)
-        """
+     
         x = x.squeeze(1)   # (B, C, T)
 
         band_feats = []
@@ -323,6 +326,27 @@ class BandpowerBranch(torch.nn.Module):
         feats = torch.cat(band_feats, dim=-1)        #  b,n_bands,c
         feats = self.mlp(feats)                      #  b,n_bands,c
         return feats
+
+class Featurebranch(torch.nn.Module):
+
+    def __init__(self,n_feats = 1095,out_dim =128,dropout=0.3):
+
+        super().__init__()
+
+        self.n_out = out_dim
+        self.mlp = torch.nn.Sequential(
+            torch.nn.Linear(n_feats, 256),
+            torch.nn.LayerNorm(256),
+            torch.nn.GELU(),
+            torch.nn.Dropout(dropout),
+            torch.nn.Linear(256, out_dim),
+            torch.nn.LayerNorm(out_dim),
+            torch.nn.GELU(),
+        )
+
+    def forward(self, feats):
+        return self.mlp(feats)
+
 
 class Mamba_block(torch.nn.Module):
 
@@ -452,9 +476,9 @@ class MambaModule(torch.nn.Module):
     
 class MAMBANET(torch.nn.Module):
 
-    def __init__(self,n_classes: int = 3, n_channels: int = 19,dropout: float = 0.25, red_ratio: int = 2,
-                 in_channels: int = 1, d_model: int = 64,n_layers: int = 2, d_state: int = 16,
-                 seq_len: int = 8, t_max: int = 1000,lambda_reg: float = 0.01,*args,**kwargs):
+    def __init__(self,n_classes = 3,n_feats=1095,feat_dim=128, n_channels = 19,dropout = 0.25, red_ratio = 2,
+                 in_channels = 1, d_model = 64,n_layers = 2, d_state = 16,
+                 seq_len = 8, t_max = 1000,lambda_reg = 0.01,*args,**kwargs):
         
         super().__init__(*args,**kwargs)
 
@@ -462,18 +486,20 @@ class MAMBANET(torch.nn.Module):
 
         self.cnn = Convmodule(in_channels,n_channels,red_ratio,dropout,t_max=t_max)
         self.bandpower = BandpowerBranch(n_channels=n_channels, fs=500.0)
-        combined_dim = self.cnn.flatten_sz + self.bandpower.n_out
+        self.feat_branch = Featurebranch(n_feats=n_feats,out_dim=feat_dim,dropout=dropout)
+        combined_dim = self.cnn.flatten_sz + self.bandpower.n_out+self.feat_branch.n_out
         self.mamba = MambaModule(d_input=combined_dim,d_model=d_model,n_layers=n_layers,d_state=d_state,seq_len=seq_len)
         
         self.final_head = torch.nn.Linear(d_model,n_classes)
 
-    def forward(self,x):
+    def forward(self,x,feats):
 
         cnn_feats = self.cnn(x) # b,flatten_sz
         # print("feats shape:", feats.shape)
         band_feats = self.bandpower(x)
+        add_feats = self.feat_branch(feats)
                                                       
-        feats  = torch.cat([cnn_feats, band_feats], dim=-1)
+        feats  = torch.cat([cnn_feats, band_feats,add_feats], dim=-1)
         feats = self.mamba(feats) # b,d_model
         logits = self.final_head(feats) # b,n_classes
 
@@ -485,19 +511,16 @@ def loss_fn(logits,feats,targets,criteria,lambda_reg):
    
     return cross_entro_loss,cross_entro_loss.item(),0.0
 
-def loso_loader(subject_map, test_subs, batch_sz=32, use_reimann=True,
+def loso_singleloader(train_map,subject_map, test_sub, batch_sz=32, use_reimann=True,
                 apply_bandpass=True, apply_notch=True):
-
-    train_subjects = {k: v for k, v in subject_map.items() if k not in test_subs}
-    test_subjects  = {test_sub: subject_map[test_sub] for test_sub in test_subs}
 
     M_star = None
 
     if use_reimann:
         print(" pass 1 computing covariances...")
         all_covs = []
-        for sub_id, (source, label) in train_subjects.items():
-            w, _ = load_subject(source, label, apply_bandpass, apply_notch)
+        for sub_id, (df, label) in train_map.items():
+            w,f,_ = load_subject(df, label, apply_bandpass, apply_notch)
             all_covs.append(compute_reg_covar(w))
             del w
         all_covs = np.concatenate(all_covs, axis=0)
@@ -507,31 +530,38 @@ def loso_loader(subject_map, test_subs, batch_sz=32, use_reimann=True,
         print("  M_star fitted.")
 
     print(" pass 2 loading and whitening...")
-    train_win_list, train_labels_list = [], []
+    train_win_list, train_labels_list ,train_feats_list= [], [],[]
 
-    for sub_id, (source, label) in train_subjects.items():
-        w, l = load_subject(source, label, apply_bandpass, apply_notch)
+    for sub_id, (source, label) in train_map.items():
+        w,f, l = load_subject(source, label, apply_bandpass, apply_notch)
         if M_star is not None:
             w = reimann_whiten(w, M_star)
         train_win_list.append(w)
         train_labels_list.append(l)
+        train_feats_list.append(f)
         del w
 
-    test_win_list, test_labels_list = [], []
+    test_win_list, test_labels_list,test_feat_list = [], [],[]
 
-    for sub_id, (source, label) in test_subjects.items():
-        w, l = load_subject(source, label, apply_bandpass, apply_notch)
-        if M_star is not None:
-            w = reimann_whiten(w, M_star)
-        test_win_list.append(w)
-        test_labels_list.append(l)
-        del w
+    test_source,test_label = subject_map[test_sub]
+    w,f,l = load_subject(test_source,test_label,apply_bandpass,apply_notch)
+
+    if M_star is not None:
+
+        w = reimann_whiten(w,M_star)
+    
+    test_win_list.append(w)
+    test_labels_list.append(l)
+    test_feat_list.append(f)
+    del w
 
     train_windows = np.concatenate(train_win_list,    axis=0)
     train_labels  = np.concatenate(train_labels_list, axis=0)
+    train_feats = np.concatenate(train_feats_list,axis=0)
     test_windows  = np.concatenate(test_win_list,     axis=0)
     test_labels   = np.concatenate(test_labels_list,  axis=0)
-    del train_win_list, train_labels_list, test_win_list, test_labels_list
+    test_feats = np.concatenate(test_feat_list,axis=0)
+    del train_win_list, train_labels_list, test_win_list, test_labels_list,train_feats_list
 
     counts  = Counter(train_labels.tolist())
     n_total = len(train_labels)
@@ -547,8 +577,8 @@ def loso_loader(subject_map, test_subs, batch_sz=32, use_reimann=True,
     print("test  labels distribution:", Counter(test_labels.tolist()))
 
 
-    train_ds = OpenNeurodataset(train_windows, train_labels)
-    test_ds  = OpenNeurodataset(test_windows,  test_labels)
+    train_ds = OpenNeurodataset(train_windows,train_feats, train_labels)
+    test_ds  = OpenNeurodataset(test_windows,test_feats, test_labels)
     del train_windows, test_windows
 
     train_loader = DataLoader(train_ds, batch_size=batch_sz, shuffle=True,
@@ -561,9 +591,6 @@ def loso_loader(subject_map, test_subs, batch_sz=32, use_reimann=True,
 def loso_multi_loader(train_map,test_subs,subject_map,batch_sz=32,
                       use_reimann=True,apply_bandpass=True,apply_notch=True):
     
-
-   
-
     M_star = None
 
     if use_reimann:
@@ -574,7 +601,7 @@ def loso_multi_loader(train_map,test_subs,subject_map,batch_sz=32,
 
         for sub_id,(df,label) in train_map.items():
 
-            w,_ = load_subject(df,label,apply_bandpass,apply_notch)
+            w,f,_ = load_subject(df,label,apply_bandpass,apply_notch)
 
             all_covs.append(compute_reg_covar(w))
 
@@ -590,11 +617,11 @@ def loso_multi_loader(train_map,test_subs,subject_map,batch_sz=32,
 
     print("pass 2")
 
-    train_wins,train_labels_list = [],[]
+    train_wins,train_labels_list,train_feats_list =[],[],[]
 
     for sub_id,(df,label) in train_map.items():
 
-        w,l = load_subject(df,label,apply_bandpass,apply_notch)
+        w,f,l = load_subject(df,label,apply_bandpass,apply_notch)
 
         if M_star is not None:
 
@@ -602,16 +629,16 @@ def loso_multi_loader(train_map,test_subs,subject_map,batch_sz=32,
 
         train_wins.append(w)
         train_labels_list.append(l)
+        train_feats_list.append(f)
 
         del w
-
-    test_wins,test_labels_list = [],[]
+    test_wins,test_labels_list,test_feat_list = [],[],[]
 
     for sub_id in test_subs:
 
         df,label = subject_map[sub_id]
 
-        w,l = load_subject(df,label,apply_bandpass,apply_notch)
+        w,f,l = load_subject(df,label,apply_bandpass,apply_notch)
 
         if M_star is not None:
 
@@ -619,12 +646,15 @@ def loso_multi_loader(train_map,test_subs,subject_map,batch_sz=32,
         
         test_wins.append(w)
         test_labels_list.append(l)
+        test_feat_list.append(f)
         del w
     
     train_windows = np.concatenate(train_wins,axis=0)
     train_labels = np.concatenate(train_labels_list,axis=0)
+    train_feats = np.concatenate(train_feats_list,axis=0)
     test_windows = np.concatenate(test_wins,axis=0)
     test_labels = np.concatenate(test_labels_list,axis=0)
+    test_feats=np.concatenate(test_feat_list,axis=0)
 
     counts = Counter(train_labels.tolist())
 
@@ -635,15 +665,81 @@ def loso_multi_loader(train_map,test_subs,subject_map,batch_sz=32,
 
     print(f"training set : {Counter(train_labels.tolist())} | test set : {Counter(test_labels.tolist())}")
 
-    train_ds = OpenNeurodataset(train_windows,train_labels)
-    test_ds = OpenNeurodataset(test_windows,test_labels)
+    train_ds = OpenNeurodataset(train_windows,train_feats,train_labels)
+    test_ds = OpenNeurodataset(test_windows,test_feats,test_labels)
 
-    del train_windows,test_windows
+    del train_windows,test_windows,train_feats,test_feats
 
     train_loader = DataLoader(train_ds,batch_sz,shuffle=True,num_workers=4,pin_memory=True,drop_last=False)
     test_loader = DataLoader(test_ds,batch_sz,shuffle=False,num_workers=4,pin_memory=False,drop_last=False)
 
     return train_loader,test_loader,weights
+
+def loop_train_loader(train_map,batch_sz,use_reimann=True,apply_bandpass=True, apply_notch=True):
+
+    M_star = None
+
+    if use_reimann:
+
+        print(f"pass 1 start ")
+
+        all_covs=[]
+
+        for sub_id,(df,label) in train_map.items():
+
+            w,f,_ = load_subject(df,label,apply_bandpass,apply_notch)
+
+            all_covs.append(compute_reg_covar(w))
+
+            del w
+
+        all_covs = np.concatenate(all_covs,axis=0)
+        all_covs = all_covs + 1e-6 * np.eye(all_covs.shape[1])
+
+        M_star = mean_riemann(all_covs)
+
+        del all_covs
+        print(f"M_star fitted ")
+
+    print("pass 2")
+
+    train_wins,train_labels_list,train_feats_list =[],[],[]
+
+    for sub_id,(df,label) in train_map.items():
+
+        w,f,l = load_subject(df,label,apply_bandpass,apply_notch)
+
+        if M_star is not None:
+
+            w= reimann_whiten(w,M_star)
+
+        train_wins.append(w)
+        train_labels_list.append(l)
+        train_feats_list.append(f)
+
+        del w,f
+
+    train_windows = np.concatenate(train_wins,axis=0)
+    train_labels = np.concatenate(train_labels_list,axis=0)
+    train_feats = np.concatenate(train_feats_list,axis=0)
+
+    counts = Counter(train_labels.tolist())
+
+    n_total = len(train_labels)
+    n_cls = len(LABLE_MAP)
+
+    weights = torch.tensor([n_total/(n_cls*counts[cls]) for cls in range(n_cls)],dtype=torch.float32)
+
+    train_ds = OpenNeurodataset(train_windows,train_feats,train_labels)
+
+    del train_windows,train_feats
+
+    train_loader = DataLoader(train_ds,batch_sz,shuffle=True,num_workers=4,pin_memory=True,drop_last=False)
+
+    return train_loader,weights
+
+
+
 
 @torch.no_grad()
 def evaluate_subject(model,loader,device):
@@ -652,10 +748,11 @@ def evaluate_subject(model,loader,device):
     all_probs = []
     true_label=None
 
-    for x,y in loader:
+    for x,feat,y in loader:
         x=x.to(device)
+        feat = feat.to(device)
 
-        logits,_ = model(x)
+        logits,_ = model(x,feat)
 
         probs = torch.softmax(logits,dim=1)
         all_probs.append(probs.cpu())
@@ -685,24 +782,25 @@ def run(model,loader,criterion,optimizer,device,is_training):
 
         for batch in loader:
 
-            sz = len(batch)
+            # sz = len(batch)
 
-            if sz==3 : # this means we used split_stream
-                x_s,x_u,y = batch
+            # if sz==3 : # this means we used split_stream
+            #     x_s,x_u,y = batch
 
-                x= torch.cat([x_s,x_u],dim=1).to(device)
-                y=y.to(device)
+            #     x= torch.cat([x_s,x_u],dim=1).to(device)
+            #     y=y.to(device)
             
-            else:
-                x,y = batch
-                x= x.to(device)
-                y=y.to(device)
+            # else:
+            x,feat,y = batch
+            x= x.to(device)
+            y=y.to(device)
+            feat = feat.to(device)
 
             if is_training:
 
                 optimizer.zero_grad()
             
-            logits,z_vals = model(x)
+            logits,z_vals = model(x,feat)
             loss,ce_val,var_val = loss_fn(logits,z_vals,y,criterion,model.lambda_reg)
 
             if is_training:
@@ -736,8 +834,6 @@ def train_model(model,train_loader,val_loader,device,class_weights,epochs=200,lr
         {'params': bandpower_params, 'lr': lr,   'weight_decay': weight_decay},
         {'params':mamba_params,'lr':lr*2,'weight_decay':weight_decay}
     ] )
-
-
 
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer=optimizer,T_max=epochs,eta_min=lr*0.001)
 
@@ -802,17 +898,18 @@ def testing(model,loader,device):
 
     for batch in loader:
 
-        if len(batch)==3:
-            x_m,x_y,y = batch
-            x= torch.cat([x_m,x_y],dim=1).to(device)
-            y = y.to(device)
+        # if len(batch)==3:
+        #     x_m,x_y,y = batch
+        #     x= torch.cat([x_m,x_y],dim=1).to(device)
+        #     y = y.to(device)
 
-        else:
-            x,y = batch
-            x=x.to(device)
-            y = y.to(device)
+        # else:
+        x,feat,y = batch
+        x=x.to(device)
+        y = y.to(device)
+        feat=feat.to(device)
 
-        logits,_ = model(x)
+        logits,_ = model(x,feat)
         total_loss += criterion(logits,y).item()*len(y)
         total+=len(y)
 
@@ -824,7 +921,7 @@ def testing(model,loader,device):
     print(f"TEST LOSS : {total_loss/total:.4f}| TEST AACCURACY : {accuracy:.2f}")
     return y_true,y_pred
 
-def plots(history, y_true, y_pred, out_dir, fold="", classes=("AD","CN","FTD")):
+def plots(history, y_true, y_pred, out_dir, fold="", test_sub=None,classes=("AD","CN","FTD")):
     """
     Saves a 3-panel plot per LOSO fold:
       Panel 1 — train/val loss curves
@@ -882,7 +979,7 @@ def plots(history, y_true, y_pred, out_dir, fold="", classes=("AD","CN","FTD")):
     # ── Save ──────────────────────────────────────────────────────────────────
     fold_dir = os.path.join(out_dir, f"{fold}_{time_now}")
     os.makedirs(fold_dir, exist_ok=True)
-    path = os.path.join(fold_dir, f"{fold}_{time_now}.png")
+    path = os.path.join(fold_dir, f"{fold}_{test_sub}_{time_now}.png")
     plt.savefig(path, dpi=150, bbox_inches="tight")
     plt.close()
     print(f"  plot saved → {path}")
@@ -954,14 +1051,11 @@ def single_loader(subject_map,sub_id,batch_sz=32):
 
     df,label = subject_map[sub_id]
 
-    w,l = load_subject(df,label)
+    w,f,l = load_subject(df,label)
 
-    ds = OpenNeurodataset(w,l)
+    ds = OpenNeurodataset(w,f,l)
 
     return DataLoader(ds,batch_sz,False,num_workers=2)
-
-
-
 
 
 def get_args():
@@ -1069,6 +1163,8 @@ if __name__ =="__main__":
     seq_len     = 4,     
     t_max       = WIN_SAMPLES,
     lambda_reg  = args.lambda_reg,
+    n_feats = 1095,
+    feat_dim=128,
     )
 
     train_args= dict(
@@ -1108,48 +1204,48 @@ if __name__ =="__main__":
 
     loso_res = []
 
+    
     for fold_idx,test_subs in enumerate(folds):
-
-        print(f" current fold {fold_idx+1}/{len(folds)} and test subs are  {test_subs}")
-
-        fold_sub_map = {k:v for k,v in  subject_csv_map.items() if k not in test_subs} # training only map
-
-
-
-        train_loader,test_loader,class_weights = loso_multi_loader(fold_sub_map,test_subs,
-                                                                   subject_csv_map,args.batch_sz,args.use_riemann
-                                                                   ,True,True)
-        
-        
         model =MAMBANET(**model_args).to(device)
 
-        history,best_val_acc = train_model(model,train_loader,test_loader,device,class_weights,**train_args)
 
-   
-        for sub_id in test_subs:
+        fold_sub_map = {k:v for k,v in  subject_csv_map.items() if k not in test_subs} 
 
-            sing_loader = single_loader(subject_csv_map,sub_id)
+        train_load,train_weights = loop_train_loader(fold_sub_map,args.batch_sz,args.use_riemann,True,True)
 
+        train_ds = train_load.dataset
+        n_val = int(0.15 * len(train_ds))
+        n_train = len(train_ds)- n_val
+        train_split,val_split = random_split(train_ds,[n_train,n_val])
+
+        inner_train_loader = DataLoader(train_split,batch_size=32,shuffle=True,num_workers=4)
+        inner_val_loader = DataLoader(val_split,batch_size=32,shuffle=False,num_workers=4)
+
+        history,best_val_acc = train_model(model,inner_train_loader,inner_val_loader,device,train_weights,**train_args)
+        
+        for test_sub in test_subs:
+
+            print(f" current fold {fold_idx+1}/{len(folds)} and test sub now is {test_sub}")
+
+            # training only map
+            
+            sing_loader = single_loader(subject_csv_map,test_sub)
             pred,true,conf = evaluate_subject(model,sing_loader,device)
-
+             
             correct = int(pred==true)
+            
 
-            loso_res.append({"fold": fold_idx+1, "subject": sub_id,"true_label": true, "pred_label": pred,
+            y_true_windows,y_pred_windows = testing(model,sing_loader,device)
+            plots(history=history,y_true=y_true_windows,y_pred=y_pred_windows,out_dir=args.out_dir,fold=str(test_sub),test_sub=test_sub)
+
+            loso_res.append({"fold": fold_idx+1, "subject": test_sub ,"true_label": true, "pred_label": pred,
                  "correct": correct, "best_window_accu": best_val_acc})
             
-            print(f" sub : {sub_id} | true = {true} | pred = {pred} ==> {'YES' if true==pred else 'NO'}")
+            print(f" sub : {test_sub} | true = {true} | pred = {pred} ==> {'YES' if true==pred else 'NO'}")
 
-        
-        
         os.makedirs(args.out_dir,exist_ok=True)
-        fold_label = "_".join(test_subs)
 
-        pd.DataFrame(loso_res).to_csv(os.path.join(args.out_dir,"loso_results.csv"),index=False,mode='w')
-
-     
-        y_true_windows,y_pred_windows = testing(model,test_loader,device)
-        plots(history=history,y_true=y_true_windows,y_pred=y_pred_windows,out_dir=args.out_dir,fold=str(fold_label))
-
+        pd.DataFrame(loso_res).to_csv(os.path.join(args.out_dir,f"FOLD_{fold_idx}_loso_{test_subs}.csv"),index=False,mode='w')
 
     results_df = pd.DataFrame(loso_res)
     plots_loso_summary(results_df=results_df,out_dir=args.out_dir)

@@ -1,5 +1,6 @@
 {
     "python.analysis.typeEvaluation.strictParameterNoneValue": false,
     "python.analysis.typeEvaluation.enableTypeIgnoreComments": false,
-    "python.analysis.supportAllPythonDocuments": true
+    "python.analysis.supportAllPythonDocuments": true,
+    "python-envs.defaultEnvManager": "ms-python.python:system"
 }
